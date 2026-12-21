@@ -1,0 +1,7 @@
+name = "IndoMod"
+version = "0.0.1"
+author = "giritsu"
+description = "Indonesian language translation mod for GTA VI (indonesia.tsv). Supports live enable/disable in Settings and never modifies game files on disk."
+library = "indomod.so"
+enabled = false
+abi = "1.4"

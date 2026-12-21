@@ -1,0 +1,33 @@
+# Backup file asli (jangan di-commit)
+backup/
+
+# Artefak kerja & hasil ekstraksi besar (143 MB)
+work/
+
+# Tool eksternal (repo upstream punya git sendiri)
+.tools/
+
+# Tooling pengembangan lokal (tidak diperlukan untuk memakai mod)
+tools/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor / log / ekspor sesi
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+omp-session-*.html
+
+# Binary lama / referensi lokal (jangan di-commit)
+IndoMod.dll
+
+# Artefak build mod native (PengVIn .so + Windows DLL)
+native-mod/target/
+native-mod/dist/
+dist/

@@ -1,0 +1,15 @@
+[package]
+name = "indomod-pengvin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "indomod"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+indomod-core = { path = "../core" }
+pengvin-mod = { path = "../sdk/pengvin-mod" }

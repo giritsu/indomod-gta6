@@ -1,0 +1,179 @@
+name: Build & Release IndoMod
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-pengvin:
+    name: PengVIn (Linux x86_64)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - name: Read and verify version metadata
+        id: meta
+        run: |
+          cargo_ver=$(grep -m1 '^version = ' native-mod/Cargo.toml | cut -d'"' -f2)
+          mod_ver=$(grep -m1 '^version = ' native-mod/pengvin/mod.toml | cut -d'"' -f2)
+          if [ "$cargo_ver" != "$mod_ver" ]; then
+            echo "Version mismatch: Cargo.toml=$cargo_ver vs mod.toml=$mod_ver"
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag_ver="${GITHUB_REF#refs/tags/v}"
+            if [ "$tag_ver" != "$cargo_ver" ]; then
+              echo "Tag v$tag_ver does not match package version $cargo_ver"
+              exit 1
+            fi
+          fi
+          echo "version=$cargo_ver" >> "$GITHUB_OUTPUT"
+          echo "Building IndoMod v$cargo_ver"
+
+      - name: Run unit and integration tests
+        working-directory: native-mod
+        run: cargo test -p indomod-core -p indomod-pengvin
+
+      - name: Build PengVIn native mod (.so)
+        working-directory: native-mod
+        run: |
+          cargo build --release -p indomod-pengvin
+          nm -D target/release/libindomod.so | grep -q " T pengvin_mod_entry"
+
+      - name: Package PengVIn release archives
+        run: |
+          ver="${{ steps.meta.outputs.version }}"
+          stage="dist/pengvin-stage/indomod"
+          mkdir -p "$stage" dist/pengvin-out
+          install -m 0755 native-mod/target/release/libindomod.so "$stage/indomod.so"
+          install -m 0644 native-mod/pengvin/mod.toml "$stage/mod.toml"
+          install -m 0644 indonesia.tsv "$stage/indonesia.tsv"
+          install -m 0644 README.md "$stage/README.md"
+          tar -C dist/pengvin-stage -czf "dist/pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.tar.gz" indomod
+          (cd dist/pengvin-stage && zip -rq "../pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.zip" indomod)
+          ls -lh dist/pengvin-out
+
+      - name: Upload PengVIn artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: indomod-pengvin-linux-x86_64
+          path: dist/pengvin-out/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows Launcher (x86_64)
+    runs-on: windows-latest
+    needs: build-pengvin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - name: Run core tests on Windows
+        working-directory: native-mod
+        run: cargo test -p indomod-core
+
+      - name: Build Windows launcher DLL
+        working-directory: native-mod
+        run: cargo build --release -p indomod-windows
+
+      - name: Package Windows launcher archive
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-pengvin.outputs.version }}"
+          $stage = "dist\windows-stage\IndoMod"
+          $outDir = "dist\windows-out"
+          New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
+          Copy-Item "native-mod\target\release\indomod_win.dll" "$stage\IndoMod.dll"
+          Copy-Item "indomod.ini" "$stage\indomod.ini"
+          Copy-Item "indonesia.tsv" "$stage\indonesia.tsv"
+          Copy-Item "README.md" "$stage\README.md"
+          $zipPath = Join-Path $outDir "indomod-windows-v${ver}-x86_64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
+          Get-ChildItem $outDir
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: indomod-windows-x86_64
+          path: dist/windows-out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-pengvin, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: release-artifacts
+        run: |
+          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VER: ${{ needs.build-pengvin.outputs.version }}
+        run: |
+          PRERELEASE_FLAG=""
+          if [[ "$VER" == 0.0.* || "$VER" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          cat > /tmp/release-notes.md <<EOF
+          ## IndoMod GTA VI v${VER}
+
+          Automated release packages for **PengVIn (Linux x86_64)** and **Windows Launcher (x86_64)**.
+
+          ### Downloads
+          - **PengVIn (Linux):** \`indomod-pengvin-v${VER}-linux-x86_64.tar.gz\` / \`.zip\`
+            Extract the \`indomod/\` folder into \`~/.local/share/PengVIn/mods/\` and enable **IndoMod** in **PengVIn Launcher → Mods**.
+          - **Windows Launcher:** \`indomod-windows-v${VER}-x86_64.zip\`
+            Extract \`IndoMod.dll\`, \`indomod.ini\`, and \`indonesia.tsv\` into your Windows launcher/game folder.
+          - **Checksums:** \`SHA256SUMS.txt\`
+
+          > Early development pre-release — patches memory only and never modifies game files on disk.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-artifacts/* --clobber
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md $PRERELEASE_FLAG
+          else
+            gh release create "$TAG" release-artifacts/* \
+              --title "IndoMod GTA VI ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              $PRERELEASE_FLAG
+          fi
