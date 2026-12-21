@@ -68,6 +68,7 @@ jobs:
           install -m 0644 native-mod/pengvin/mod.toml "$stage/mod.toml"
           install -m 0644 indonesia.tsv "$stage/indonesia.tsv"
           install -m 0644 README.md "$stage/README.md"
+          install -m 0644 LICENSE "$stage/LICENSE"
           tar -C dist/pengvin-stage -czf "dist/pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.tar.gz" indomod
           (cd dist/pengvin-stage && zip -rq "../pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.zip" indomod)
           ls -lh dist/pengvin-out
@@ -111,6 +112,7 @@ jobs:
           Copy-Item "indomod.ini" "$stage\indomod.ini"
           Copy-Item "indonesia.tsv" "$stage\indonesia.tsv"
           Copy-Item "README.md" "$stage\README.md"
+          Copy-Item "LICENSE" "$stage\LICENSE"
           $zipPath = Join-Path $outDir "indomod-windows-v${ver}-x86_64.zip"
           Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
           Get-ChildItem $outDir
