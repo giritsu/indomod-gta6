@@ -1,0 +1,341 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Auto version bump (ignored when custom version is set)"
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - current
+      version:
+        description: "Custom version override, e.g. 0.1.0 or 0.2.0-beta.1 (optional)"
+        type: string
+        required: false
+        default: ""
+      prerelease:
+        description: "Mark GitHub Release as Pre-release"
+        type: boolean
+        default: false
+      notes:
+        description: "Optional extra release notes (Markdown)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calc.outputs.version }}
+      tag: ${{ steps.calc.outputs.tag }}
+      changed: ${{ steps.calc.outputs.changed }}
+      base_sha: ${{ steps.calc.outputs.base_sha }}
+      is_prerelease: ${{ steps.calc.outputs.is_prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute and validate release version
+        id: calc
+        env:
+          INPUT_BUMP: ${{ github.event.inputs.bump }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_PRERELEASE: ${{ github.event.inputs.prerelease }}
+        run: |
+          cur_ver=$(grep -m1 '^version = ' native-mod/Cargo.toml | cut -d'"' -f2)
+          mod_ver=$(grep -m1 '^version = ' native-mod/pengvin/mod.toml | cut -d'"' -f2)
+          if [ "$cur_ver" != "$mod_ver" ]; then
+            echo "::error::Version mismatch: Cargo.toml=$cur_ver vs mod.toml=$mod_ver"
+            exit 1
+          fi
+
+          custom="$(printf '%s' "$INPUT_VERSION" | xargs)"
+          custom="${custom#v}"
+          custom="${custom#V}"
+
+          if [ -n "$custom" ]; then
+            new_ver="$custom"
+          elif [ "$INPUT_BUMP" = "current" ]; then
+            new_ver="$cur_ver"
+          else
+            base_ver="${cur_ver%%-*}"
+            IFS='.' read -r maj min pat <<< "$base_ver"
+            case "$INPUT_BUMP" in
+              patch) pat=$((pat + 1)) ;;
+              minor) min=$((min + 1)); pat=0 ;;
+              major) maj=$((maj + 1)); min=0; pat=0 ;;
+              *)
+                echo "::error::Unsupported bump type: $INPUT_BUMP"
+                exit 1
+                ;;
+            esac
+            new_ver="${maj}.${min}.${pat}"
+          fi
+
+          if ! [[ "$new_ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid semver version: $new_ver"
+            exit 1
+          fi
+
+          tag="v${new_ver}"
+          if git rev-parse "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error::Tag ${tag} already exists. Pick a newer version."
+            exit 1
+          fi
+
+          changed="true"
+          if [ "$new_ver" = "$cur_ver" ]; then
+            changed="false"
+          fi
+
+          is_pre="false"
+          if [ "$INPUT_PRERELEASE" = "true" ] || [[ "$new_ver" == *-* ]]; then
+            is_pre="true"
+          fi
+
+          base_sha=$(git rev-parse HEAD)
+          {
+            echo "version=$new_ver"
+            echo "tag=$tag"
+            echo "changed=$changed"
+            echo "base_sha=$base_sha"
+            echo "is_prerelease=$is_pre"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Current version: $cur_ver -> Release version: $new_ver ($tag, prerelease=$is_pre)"
+
+  build-pengvin:
+    name: Build PengVIn (Linux x86_64)
+    runs-on: ubuntu-latest
+    needs: prepare
+    steps:
+      - name: Checkout base commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.base_sha }}
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - name: Stamp release version
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          sed -i -E "0,/^version = \"[^\"]+\"/s//version = \"${VER}\"/" native-mod/Cargo.toml
+          sed -i -E "0,/^version = \"[^\"]+\"/s//version = \"${VER}\"/" native-mod/pengvin/mod.toml
+
+      - name: Run unit and integration tests
+        working-directory: native-mod
+        run: cargo test -p indomod-core -p indomod-pengvin
+
+      - name: Build PengVIn native mod (.so)
+        working-directory: native-mod
+        run: |
+          cargo build --release -p indomod-pengvin
+          nm -D target/release/libindomod.so | grep -q " T pengvin_mod_entry"
+
+      - name: Package PengVIn release archives
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          stage="dist/pengvin-stage/indomod"
+          mkdir -p "$stage" dist/pengvin-out
+          install -m 0755 native-mod/target/release/libindomod.so "$stage/indomod.so"
+          install -m 0644 native-mod/pengvin/mod.toml "$stage/mod.toml"
+          install -m 0644 indonesia.tsv "$stage/indonesia.tsv"
+          install -m 0644 README.md "$stage/README.md"
+          install -m 0644 LICENSE "$stage/LICENSE"
+          tar -C dist/pengvin-stage -czf "dist/pengvin-out/indomod-pengvin-v${VER}-linux-x86_64.tar.gz" indomod
+          (cd dist/pengvin-stage && zip -rq "../pengvin-out/indomod-pengvin-v${VER}-linux-x86_64.zip" indomod)
+          ls -lh dist/pengvin-out
+
+      - name: Upload PengVIn artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-indomod-pengvin-linux-x86_64
+          path: dist/pengvin-out/*
+          retention-days: 7
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows Launcher (x86_64)
+    runs-on: windows-latest
+    needs: prepare
+    steps:
+      - name: Checkout base commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.base_sha }}
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - name: Stamp release version
+        shell: pwsh
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          $cargo = (Get-Content native-mod\Cargo.toml -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$env:VER`""
+          Set-Content native-mod\Cargo.toml -Value $cargo -NoNewline
+
+      - name: Run core tests on Windows
+        working-directory: native-mod
+        run: cargo test -p indomod-core
+
+      - name: Build Windows launcher DLL
+        working-directory: native-mod
+        run: cargo build --release -p indomod-windows
+
+      - name: Package Windows launcher archive
+        shell: pwsh
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+        run: |
+          $stage = "dist\windows-stage\IndoMod"
+          $outDir = "dist\windows-out"
+          New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
+          Copy-Item "native-mod\target\release\indomod_win.dll" "$stage\IndoMod.dll"
+          Copy-Item "indomod.ini" "$stage\indomod.ini"
+          Copy-Item "indonesia.tsv" "$stage\indonesia.tsv"
+          Copy-Item "README.md" "$stage\README.md"
+          Copy-Item "LICENSE" "$stage\LICENSE"
+          $zipPath = Join-Path $outDir "indomod-windows-v$($env:VER)-x86_64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
+          Get-ChildItem $outDir
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-indomod-windows-x86_64
+          path: dist/windows-out/*
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Commit Version, Tag & Publish Release
+    runs-on: ubuntu-latest
+    needs: [prepare, build-pengvin, build-windows]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Commit bumped version and push tag
+        env:
+          VER: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          CHANGED: ${{ needs.prepare.outputs.changed }}
+          BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$BASE_SHA" ]; then
+            echo "::error::Branch moved during release build (HEAD=$(git rev-parse HEAD), expected=$BASE_SHA). Re-run Release workflow."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ "$CHANGED" = "true" ]; then
+            python3 - "$VER" <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          ver = sys.argv[1]
+
+          for rel in ("native-mod/Cargo.toml", "native-mod/pengvin/mod.toml"):
+              p = Path(rel)
+              txt = p.read_text(encoding="utf-8")
+              new = re.sub(r'(?m)^version = "[^"]+"', f'version = "{ver}"', txt, count=1)
+              p.write_text(new, encoding="utf-8")
+
+          lock = Path("native-mod/Cargo.lock")
+          if lock.exists():
+              txt = lock.read_text(encoding="utf-8")
+              txt = re.sub(
+                  r'(name = "indomod-(?:core|pengvin|windows)"\r?\nversion = )"[^"]+"',
+                  rf'\1"{ver}"',
+                  txt,
+              )
+              lock.write_text(txt, encoding="utf-8")
+          PY
+            git add native-mod/Cargo.toml native-mod/Cargo.lock native-mod/pengvin/mod.toml
+            git commit -m "Release ${TAG} [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+          git tag -a "$TAG" -m "IndoMod GTA VI ${TAG}"
+          git push origin "refs/tags/${TAG}"
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: release-artifacts
+        run: |
+          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VER: ${{ needs.prepare.outputs.version }}
+          IS_PRE: ${{ needs.prepare.outputs.is_prerelease }}
+          EXTRA_NOTES: ${{ github.event.inputs.notes }}
+        run: |
+          RELEASE_FLAGS="--latest"
+          if [ "$IS_PRE" = "true" ]; then
+            RELEASE_FLAGS="--prerelease"
+          fi
+
+          {
+            echo "## IndoMod GTA VI v${VER}"
+            echo ""
+            if [ -n "$EXTRA_NOTES" ]; then
+              printf '%s\n\n' "$EXTRA_NOTES"
+            fi
+            cat <<EOF
+          Automated release packages for **PengVIn (Linux x86_64)** and **Windows Launcher (x86_64)**.
+
+          ### Downloads
+          - **PengVIn (Linux):** \`indomod-pengvin-v${VER}-linux-x86_64.tar.gz\` / \`.zip\`
+            Extract the \`indomod/\` folder into \`~/.local/share/PengVIn/mods/\` and enable **IndoMod** in **PengVIn Launcher → Mods**.
+          - **Windows Launcher:** \`indomod-windows-v${VER}-x86_64.zip\`
+            Extract \`IndoMod.dll\`, \`indomod.ini\`, and \`indonesia.tsv\` into your Windows launcher/game folder.
+          - **Checksums:** \`SHA256SUMS.txt\`
+
+          > Patches memory only and never modifies game files on disk.
+          EOF
+          } > /tmp/release-notes.md
+
+          gh release create "$TAG" release-artifacts/* \
+            -R "$GH_REPO" \
+            --title "IndoMod GTA VI ${TAG}" \
+            --notes-file /tmp/release-notes.md \
+            $RELEASE_FLAGS

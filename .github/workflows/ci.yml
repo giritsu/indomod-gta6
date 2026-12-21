@@ -1,9 +1,8 @@
-name: Build & Release IndoMod
+name: CI
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,15 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-pengvin:
     name: PengVIn (Linux x86_64)
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,7 +27,7 @@ jobs:
         with:
           toolchain: 1.98.1
 
-      - name: Read and verify version metadata
+      - name: Verify version metadata
         id: meta
         run: |
           cargo_ver=$(grep -m1 '^version = ' native-mod/Cargo.toml | cut -d'"' -f2)
@@ -39,15 +36,8 @@ jobs:
             echo "Version mismatch: Cargo.toml=$cargo_ver vs mod.toml=$mod_ver"
             exit 1
           fi
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            tag_ver="${GITHUB_REF#refs/tags/v}"
-            if [ "$tag_ver" != "$cargo_ver" ]; then
-              echo "Tag v$tag_ver does not match package version $cargo_ver"
-              exit 1
-            fi
-          fi
           echo "version=$cargo_ver" >> "$GITHUB_OUTPUT"
-          echo "Building IndoMod v$cargo_ver"
+          echo "CI building IndoMod v$cargo_ver"
 
       - name: Run unit and integration tests
         working-directory: native-mod
@@ -59,7 +49,7 @@ jobs:
           cargo build --release -p indomod-pengvin
           nm -D target/release/libindomod.so | grep -q " T pengvin_mod_entry"
 
-      - name: Package PengVIn release archives
+      - name: Package PengVIn build artifact
         run: |
           ver="${{ steps.meta.outputs.version }}"
           stage="dist/pengvin-stage/indomod"
@@ -71,19 +61,18 @@ jobs:
           install -m 0644 LICENSE "$stage/LICENSE"
           tar -C dist/pengvin-stage -czf "dist/pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.tar.gz" indomod
           (cd dist/pengvin-stage && zip -rq "../pengvin-out/indomod-pengvin-v${ver}-linux-x86_64.zip" indomod)
-          ls -lh dist/pengvin-out
 
       - name: Upload PengVIn artifact
         uses: actions/upload-artifact@v4
         with:
-          name: indomod-pengvin-linux-x86_64
+          name: ci-indomod-pengvin-linux-x86_64
           path: dist/pengvin-out/*
+          retention-days: 14
           if-no-files-found: error
 
   build-windows:
     name: Windows Launcher (x86_64)
     runs-on: windows-latest
-    needs: build-pengvin
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -93,6 +82,15 @@ jobs:
         with:
           toolchain: 1.98.1
 
+      - name: Read version metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $line = Select-String -Path native-mod\Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+          $ver = $line.Matches[0].Groups[1].Value
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "CI building IndoMod v$ver (Windows)"
+
       - name: Run core tests on Windows
         working-directory: native-mod
         run: cargo test -p indomod-core
@@ -101,10 +99,10 @@ jobs:
         working-directory: native-mod
         run: cargo build --release -p indomod-windows
 
-      - name: Package Windows launcher archive
+      - name: Package Windows build artifact
         shell: pwsh
         run: |
-          $ver = "${{ needs.build-pengvin.outputs.version }}"
+          $ver = "${{ steps.meta.outputs.version }}"
           $stage = "dist\windows-stage\IndoMod"
           $outDir = "dist\windows-out"
           New-Item -ItemType Directory -Force -Path $stage, $outDir | Out-Null
@@ -115,71 +113,11 @@ jobs:
           Copy-Item "LICENSE" "$stage\LICENSE"
           $zipPath = Join-Path $outDir "indomod-windows-v${ver}-x86_64.zip"
           Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
-          Get-ChildItem $outDir
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: indomod-windows-x86_64
+          name: ci-indomod-windows-x86_64
           path: dist/windows-out/*
+          retention-days: 14
           if-no-files-found: error
-
-  release:
-    name: Publish GitHub Release
-    runs-on: ubuntu-latest
-    needs: [build-pengvin, build-windows]
-    if: startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release-artifacts
-          merge-multiple: true
-
-      - name: Generate SHA256SUMS
-        working-directory: release-artifacts
-        run: |
-          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Create or update GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          VER: ${{ needs.build-pengvin.outputs.version }}
-        run: |
-          CREATE_FLAGS="--latest"
-          EDIT_FLAGS="--prerelease=false --latest"
-          if [[ "$VER" == *-* ]]; then
-            CREATE_FLAGS="--prerelease"
-            EDIT_FLAGS="--prerelease"
-          fi
-
-          cat > /tmp/release-notes.md <<EOF
-          ## IndoMod GTA VI v${VER}
-
-          Automated release packages for **PengVIn (Linux x86_64)** and **Windows Launcher (x86_64)**.
-
-          ### Downloads
-          - **PengVIn (Linux):** \`indomod-pengvin-v${VER}-linux-x86_64.tar.gz\` / \`.zip\`
-            Extract the \`indomod/\` folder into \`~/.local/share/PengVIn/mods/\` and enable **IndoMod** in **PengVIn Launcher → Mods**.
-          - **Windows Launcher:** \`indomod-windows-v${VER}-x86_64.zip\`
-            Extract \`IndoMod.dll\`, \`indomod.ini\`, and \`indonesia.tsv\` into your Windows launcher/game folder.
-          - **Checksums:** \`SHA256SUMS.txt\`
-
-          > Patches memory only and never modifies game files on disk.
-          EOF
-
-          if gh release view "$TAG" -R "$GH_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-artifacts/* -R "$GH_REPO" --clobber
-            gh release edit "$TAG" -R "$GH_REPO" --notes-file /tmp/release-notes.md $EDIT_FLAGS
-          else
-            gh release create "$TAG" release-artifacts/* \
-              -R "$GH_REPO" \
-              --title "IndoMod GTA VI ${TAG}" \
-              --notes-file /tmp/release-notes.md \
-              $CREATE_FLAGS
-          fi
