@@ -80,6 +80,26 @@ pub struct Overlay {
 }
 
 impl Overlay {
+    pub fn text_scale(&self, size: f32) -> f32 {
+        const SAMPLE: &str = "The quick brown fox jumps over the lazy dog";
+        const SAMPLE_EM: f32 = 20.764;
+        let want = SAMPLE_EM * size * self.height;
+        let mut scale = (size * self.height / 16.0).clamp(0.25, 16.0);
+        let mut best = (f32::INFINITY, scale);
+        for _ in 0..4 {
+            let (width, _) = self.measure(SAMPLE, scale);
+            if !width.is_finite() || width <= 0.0 {
+                break;
+            }
+            let miss = (width - want).abs();
+            if miss < best.0 {
+                best = (miss, scale);
+            }
+            scale = (scale * want / width).clamp(0.25, 16.0);
+        }
+        best.1
+    }
+
     pub fn rect(&self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4], radius: f32) {
         // SAFETY: `self.ctx` is live for the duration of the overlay callback.
         unsafe {

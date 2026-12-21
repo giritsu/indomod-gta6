@@ -16,8 +16,9 @@ use std::time::Duration;
 
 use indomod_core::{Dictionary, ModState};
 use pengvin_mod::config::ConfigId;
+use pengvin_mod::detours::{DetourDesc, DetoursApi, HOOK_OK};
 use pengvin_mod::hooks::Regs;
-use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
+use pengvin_mod::{Host, HostApi, LogLevel, NativeMod, declare_mod};
 
 /// Xbox Series 1.0.2.1 `game_scarlett_master.exe` (same build PengVIn runs).
 const TITLE_TIMESTAMP: u32 = 0x6AF7_83D4;
@@ -41,8 +42,10 @@ const WATCH_INTERVAL_MS: u64 = 250;
 
 /// Read by the host's `stage_entry` thunk: `0` bypasses the callbacks completely.
 static HOOK_GATE: AtomicU64 = AtomicU64::new(1);
-/// Trampoline of the detour chained on top of the PengVIn menu's `CText::Get` hook.
+/// Trampoline / next-in-chain pointer for the `CText::Get` detour.
 static ORIGINAL_CTEXT_GET: AtomicUsize = AtomicUsize::new(0);
+/// Handle returned by ABI v1.6 `detours.install` (`0` when using pre-1.6 hooks).
+static CHAINED_DETOUR_HANDLE: AtomicU64 = AtomicU64::new(0);
 static CORE: OnceLock<Arc<ModState>> = OnceLock::new();
 
 thread_local! {
@@ -176,19 +179,72 @@ fn file_stamp(path: &Path) -> Option<(u128, u64)> {
     Some((modified, meta.len()))
 }
 
+fn has_chained_detours(host: &Host) -> bool {
+    (host.raw().size as usize)
+        >= std::mem::offset_of!(HostApi, detours) + std::mem::size_of::<DetoursApi>()
+}
+
+fn set_chained_detour_enabled(host: &Host, enabled: bool) {
+    let handle = CHAINED_DETOUR_HANDLE.load(Ordering::Acquire);
+    if handle != 0 && has_chained_detours(host) {
+        let api = host.raw().detours;
+        // SAFETY: `handle` is our live chained detour link owned by this mod.
+        let _ = unsafe { (api.set_enabled)(api.ctx, handle, enabled) };
+    }
+}
+
+fn remove_lookup_hook(host: &Host, base: usize) {
+    let handle = CHAINED_DETOUR_HANDLE.swap(0, Ordering::AcqRel);
+    if handle != 0 && has_chained_detours(host) {
+        let api = host.raw().detours;
+        // SAFETY: `handle` is our live chained detour link owned by this mod.
+        let _ = unsafe { (api.remove)(api.ctx, handle) };
+    } else {
+        // SAFETY: pre-boot rollback for legacy exclusive detour.
+        let _ = unsafe { host.hooks().remove_detour(base + RVA_TEXT_LOOKUP) };
+    }
+}
+
 /// Installs the first hook at `RVA_TEXT_LOOKUP`.
 ///
-/// PengVIn's own menu already inline-hooks `CText::Get` before native mods load (a
-/// 5-byte `E9 rel32` at this RVA). When the original prologue is still present (menu
-/// off), stage a gated entry hook; when the menu's jump is there, chain a runtime
-/// detour on top of it (`expected = None` lets the host decode and relocate the
-/// existing jump into the trampoline we call).
+/// On PengVIn ABI v1.6+, PengVIn's built-in menu hooks `CText::Get` via the shared
+/// detour chain (`PengVIn/built-in`), so we install a chained link via `detours.install`
+/// (verifying the title's original 7-byte prologue) that runs before PengVIn's hook and
+/// calls down the chain through `ORIGINAL_CTEXT_GET`.
+///
+/// On older PengVIn hosts (ABI v1.2–v1.5 without `detours`), fall back to staging a gated
+/// entry hook when the original prologue is intact, or an exclusive detour when the menu
+/// has already patched an `E9` jump at this RVA.
 fn install_lookup_hook(host: &Host, base: usize) -> Result<(), String> {
-    let mut head = [0u8; 7];
-    if !host.memory().read(base + RVA_TEXT_LOOKUP, &mut head) {
+    let target = base + RVA_TEXT_LOOKUP;
+    if has_chained_detours(host) {
+        let desc = DetourDesc {
+            size: DetourDesc::SIZE_V1_6,
+            flags: 0,
+            target,
+            expected: PROLOGUE.as_ptr(),
+            expected_len: PROLOGUE.len(),
+            detour: ctext_get_detour as *const () as usize,
+            out_original: ORIGINAL_CTEXT_GET.as_ptr(),
+        };
+        let mut handle: u64 = 0;
+        let api = host.raw().detours;
+        // SAFETY: `desc` is valid for the synchronous call, `ORIGINAL_CTEXT_GET` is
+        // 8-aligned static storage published before the link goes live.
+        let status = unsafe { (api.install)(api.ctx, &desc, &mut handle) };
+        if status == HOOK_OK && handle != 0 {
+            CHAINED_DETOUR_HANDLE.store(handle, Ordering::Release);
+            return Ok(());
+        }
         return Err(format!(
-            "IndoMod: gagal membaca 0x0375D280 di {:#x}",
-            base + RVA_TEXT_LOOKUP
+            "IndoMod: gagal memasang chained detour di 0x0375D280 (status={status})"
+        ));
+    }
+
+    let mut head = [0u8; 7];
+    if !host.memory().read(target, &mut head) {
+        return Err(format!(
+            "IndoMod: gagal membaca 0x0375D280 di {target:#x}"
         ));
     }
     if head == PROLOGUE {
@@ -196,7 +252,7 @@ fn install_lookup_hook(host: &Host, base: usize) -> Result<(), String> {
         // gate live for the whole process.
         let staged = unsafe {
             host.hooks().stage_entry(
-                base + RVA_TEXT_LOOKUP,
+                target,
                 &PROLOGUE,
                 Some(text_lookup_before),
                 Some(text_lookup_after),
@@ -213,7 +269,7 @@ fn install_lookup_hook(host: &Host, base: usize) -> Result<(), String> {
         // SAFETY: `install_detour_into` publishes the trampoline before the jump goes live.
         let installed = unsafe {
             host.hooks().install_detour_into(
-                base + RVA_TEXT_LOOKUP,
+                target,
                 None,
                 ctext_get_detour as *const () as usize,
                 &ORIGINAL_CTEXT_GET,
@@ -397,9 +453,9 @@ impl NativeMod for IndoMod {
         // this installs a live detour, so a later refusal must not leave it behind.
         let base = host.title_base();
         install_lookup_hook(&host, base)?;
+        set_chained_detour_enabled(&host, enabled);
         if let Err(e) = self.start_watcher() {
-            // SAFETY: still pre-boot (inside `pengvin_mod_entry`), no title thread runs.
-            let _ = unsafe { host.hooks().remove_detour(base + RVA_TEXT_LOOKUP) };
+            remove_lookup_hook(&host, base);
             return Err(e);
         }
         host.log(
@@ -438,6 +494,7 @@ impl NativeMod for IndoMod {
 
     fn shutdown(&self) {
         HOOK_GATE.store(0, Ordering::SeqCst);
+        set_chained_detour_enabled(&self.host, false);
         self.core.set_enabled(false);
         self.watcher_stop.store(true, Ordering::SeqCst);
         if let Some(handle) = self
@@ -515,6 +572,7 @@ unsafe extern "C" fn on_enabled_change(user: usize, _id: ConfigId, value: bool) 
         let m = unsafe { &*(user as *const IndoMod) };
         m.core.set_enabled(value);
         HOOK_GATE.store(u64::from(value), Ordering::Release);
+        set_chained_detour_enabled(&m.host, value);
         m.host.log(
             LogLevel::Info,
             &format!("IndoMod enabled={value}"),
@@ -619,12 +677,23 @@ mod tests {
         original: usize,
     }
 
+    #[derive(Clone)]
+    struct ChainedDetourCapture {
+        target: usize,
+        expected: Option<Vec<u8>>,
+        detour: usize,
+        original: usize,
+        handle: u64,
+        enabled: bool,
+    }
+
     #[derive(Default, Clone)]
     struct HooksCapture {
         entry: Option<EntryCapture>,
         patch: Option<PatchCapture>,
         stub: Option<Vec<u8>>,
         detour: Option<DetourCapture>,
+        chained: Option<ChainedDetourCapture>,
     }
 
     struct FakeBool {
@@ -874,6 +943,71 @@ mod tests {
         api
     }
 
+    unsafe extern "C" fn fake_detours_install(
+        _ctx: usize,
+        desc: *const DetourDesc,
+        out_handle: *mut u64,
+    ) -> u32 {
+        let d = unsafe { *desc };
+        assert_eq!(d.size, DetourDesc::SIZE_V1_6);
+        assert_eq!(d.flags, 0);
+        let expected = if d.expected.is_null() || d.expected_len == 0 {
+            None
+        } else {
+            Some(unsafe { std::slice::from_raw_parts(d.expected, d.expected_len) }.to_vec())
+        };
+        let trampoline = fake_original_ctext as *const () as usize;
+        if !d.out_original.is_null() {
+            unsafe { *d.out_original = trampoline };
+        }
+        let handle = 42u64;
+        unsafe { *out_handle = handle };
+        let mut cap = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+        cap.get_or_insert_with(HooksCapture::default).chained = Some(ChainedDetourCapture {
+            target: d.target,
+            expected,
+            detour: d.detour,
+            original: trampoline,
+            handle,
+            enabled: true,
+        });
+        HOOK_OK
+    }
+
+    unsafe extern "C" fn fake_detours_remove(_ctx: usize, handle: u64) -> u32 {
+        let mut cap = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(ch) = cap.as_mut().and_then(|c| c.chained.as_mut())
+            && ch.handle == handle
+        {
+            cap.as_mut().unwrap().chained = None;
+            return HOOK_OK;
+        }
+        pengvin_mod::detours::HOOK_NOT_FOUND
+    }
+
+    unsafe extern "C" fn fake_detours_set_enabled(
+        _ctx: usize,
+        handle: u64,
+        enabled: bool,
+    ) -> u32 {
+        let mut cap = CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(ch) = cap.as_mut().and_then(|c| c.chained.as_mut())
+            && ch.handle == handle
+        {
+            ch.enabled = enabled;
+            return HOOK_OK;
+        }
+        pengvin_mod::detours::HOOK_NOT_FOUND
+    }
+
+    fn detours_api() -> DetoursApi {
+        let mut api = DetoursApi::unsupported(1);
+        api.install = fake_detours_install;
+        api.remove = fake_detours_remove;
+        api.set_enabled = fake_detours_set_enabled;
+        api
+    }
+
     fn build_host_api(data_dir: &str, mod_dir: &str, timestamp: u32) -> HostApi {
         let mut api: HostApi = filled();
         api.abi_version = ABI_VERSION;
@@ -890,6 +1024,7 @@ mod tests {
         api.config = config_api();
         api.memory = memory_api();
         api.hooks = hooks_api();
+        api.detours = detours_api();
         api
     }
 
@@ -934,23 +1069,41 @@ mod tests {
         assert!(!unsafe { pengvin_mod_entry(&no_tsv_host, &mut callbacks) });
         assert!(CAPTURE.lock().unwrap().as_ref().is_none());
 
-        // 2b. Menu off (original prologue intact): hook 1 uses stage_entry.
+        // 2b. Legacy pre-1.6 host with menu off (original prologue intact): uses stage_entry.
         FAKE_CTEXT_PATCHED.store(false, Ordering::Release);
         *CAPTURE.lock().unwrap() = None;
-        let host_api = build_host_api(&data_str, &mod_str, TITLE_TIMESTAMP);
-        let host_handle = unsafe { Host::from_raw(&host_api) }.expect("valid host");
-        install_lookup_hook(&host_handle, FAKE_BASE).unwrap();
+        let mut legacy_host_api = build_host_api(&data_str, &mod_str, TITLE_TIMESTAMP);
+        legacy_host_api.size = std::mem::offset_of!(HostApi, register_command) as u32;
+        let legacy_handle = unsafe { Host::from_raw(&legacy_host_api) }.expect("valid legacy host");
+        install_lookup_hook(&legacy_handle, FAKE_BASE).unwrap();
         let prologue_cap = CAPTURE.lock().unwrap().clone().unwrap();
-        let staged = prologue_cap.entry.expect("stage_entry on original prologue");
+        let staged = prologue_cap.entry.expect("stage_entry on legacy original prologue");
         assert_eq!(staged.addr, FAKE_BASE + RVA_TEXT_LOOKUP);
         assert_eq!(staged.expected, PROLOGUE);
         assert!(staged.before.is_some() && staged.after.is_some());
         assert_ne!(staged.gate, 0);
         assert_eq!(unsafe { *(staged.gate as *const u64) }, 1);
         assert!(prologue_cap.detour.is_none());
+        assert!(prologue_cap.chained.is_none());
 
-        // 3. Real init on a fake image (menu hook present, as in real PengVIn).
+        // 2c. Legacy pre-1.6 host with menu hook present (E9): falls back to install_detour.
         FAKE_CTEXT_PATCHED.store(true, Ordering::Release);
+        *CAPTURE.lock().unwrap() = None;
+        install_lookup_hook(&legacy_handle, FAKE_BASE).unwrap();
+        let legacy_detour_cap = CAPTURE.lock().unwrap().clone().unwrap();
+        let legacy_detour = legacy_detour_cap.detour.expect("legacy install_detour");
+        assert_eq!(legacy_detour.target, FAKE_BASE + RVA_TEXT_LOOKUP);
+        assert!(legacy_detour.expected.is_none());
+        assert_eq!(legacy_detour.detour, ctext_get_detour as *const () as usize);
+        assert_eq!(
+            legacy_detour.original,
+            fake_original_ctext as *const () as usize
+        );
+        assert!(legacy_detour_cap.chained.is_none());
+
+        // 3. Real init on ABI v1.6+ host (PengVIn chains CText::Get via PengVIn/built-in).
+        FAKE_CTEXT_PATCHED.store(true, Ordering::Release);
+        CHAINED_DETOUR_HANDLE.store(0, Ordering::Release);
         *CAPTURE.lock().unwrap() = None;
         LOGS.lock().unwrap().clear();
         FAKE_ORIG_CALLS.store(0, Ordering::Release);
@@ -967,17 +1120,20 @@ mod tests {
 
         let cap = CAPTURE.lock().unwrap().clone().unwrap();
         assert!(cap.entry.is_none());
-        let detour = cap.detour.expect("install_detour called");
-        assert_eq!(detour.target, FAKE_BASE + RVA_TEXT_LOOKUP);
-        assert!(detour.expected.is_none());
-        assert_eq!(detour.detour, ctext_get_detour as *const () as usize);
-        assert_eq!(detour.original, fake_original_ctext as *const () as usize);
+        assert!(cap.detour.is_none());
+        let chained = cap.chained.expect("ABI v1.6 detours.install called");
+        assert_eq!(chained.target, FAKE_BASE + RVA_TEXT_LOOKUP);
+        assert_eq!(chained.expected.as_deref(), Some(PROLOGUE.as_slice()));
+        assert_eq!(chained.detour, ctext_get_detour as *const () as usize);
+        assert_eq!(chained.original, fake_original_ctext as *const () as usize);
+        assert!(chained.enabled);
+        assert_eq!(CHAINED_DETOUR_HANDLE.load(Ordering::Acquire), 42);
         assert_eq!(
             ORIGINAL_CTEXT_GET.load(Ordering::Acquire),
             fake_original_ctext as *const () as usize
         );
         let detour_fn: unsafe extern "win64" fn(usize, u32, u32) -> *const u8 =
-            unsafe { std::mem::transmute(detour.detour) };
+            unsafe { std::mem::transmute(chained.detour) };
 
         let patch = cap.patch.expect("stage_patch called");
         assert_eq!(patch.addr, FAKE_BASE + RVA_TEXT_USE);
@@ -1043,9 +1199,12 @@ mod tests {
         let dumped = std::fs::read_to_string(data_dir.join(DUMP_FILE)).unwrap();
         assert_eq!(dumped, "0x11112222\tSome English\n");
 
-        // Disabled: both paths pass the original pointer through.
+        // Disabled: both paths pass the original pointer through, and the chain link disables.
         set_setting("enabled", false);
         assert!(!core.enabled());
+        assert!(
+            !CAPTURE.lock().unwrap().as_ref().unwrap().chained.as_ref().unwrap().enabled
+        );
         let hits_before = core.stats_snapshot().d280_hits;
         FAKE_ORIG_RETURN.store(resume.as_ptr() as usize, Ordering::Release);
         let out = unsafe { detour_fn(0, 0x1234_ABCD, 0) };
@@ -1054,15 +1213,21 @@ mod tests {
         let out = unsafe { f(0x1234_ABCD, resume.as_ptr() as u64) };
         assert_eq!(out as *const u8, resume.as_ptr());
 
-        // Enabled again: translation resumes.
+        // Enabled again: translation and chain link resume.
         set_setting("enabled", true);
         assert!(core.enabled());
+        assert!(
+            CAPTURE.lock().unwrap().as_ref().unwrap().chained.as_ref().unwrap().enabled
+        );
         let out = unsafe { detour_fn(0, 0x1234_ABCD, 0) };
         assert_eq!(c_str(out), "Lanjutkan");
 
         // 7. Shutdown stops the watcher thread and leaves only mod-owned files.
         let shutdown = callbacks.shutdown.expect("shutdown callback");
         unsafe { shutdown(user) };
+        assert!(
+            !CAPTURE.lock().unwrap().as_ref().unwrap().chained.as_ref().unwrap().enabled
+        );
         let mut names: Vec<String> = std::fs::read_dir(&data_dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

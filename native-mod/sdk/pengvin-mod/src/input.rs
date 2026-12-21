@@ -238,6 +238,78 @@ pub struct InputApi {
     pub window_focused: extern "C" fn() -> bool,
 }
 
+/// Mouse buttons held, in `on_mouse`'s bit order.
+pub const MOUSE_LEFT: u32 = 1 << 0;
+pub const MOUSE_RIGHT: u32 = 1 << 1;
+pub const MOUSE_MIDDLE: u32 = 1 << 2;
+pub const MOUSE_X1: u32 = 1 << 3;
+pub const MOUSE_X2: u32 = 1 << 4;
+
+/// Guide, PS or Home: a pad button the title never sees.
+pub const PAD_EXTRA_GUIDE: u32 = 1 << 0;
+/// The touchpad's click.
+pub const PAD_EXTRA_TOUCHPAD: u32 = 1 << 1;
+/// The pad's own Back, View, Create or Share button, before PengVIn makes the touchpad View.
+pub const PAD_EXTRA_CREATE: u32 = 1 << 2;
+
+pub const POINTER_IN_WINDOW: u32 = 1 << 0;
+pub const POINTER_IN_PICTURE: u32 = 1 << 1;
+
+/// Where the pointer is over the whole window; laid out as `pengvin_pointer_view_t`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PointerView {
+    /// Set by the caller: `size_of::<PointerView>()`.
+    pub size: u32,
+    /// `POINTER_IN_*`.
+    pub flags: u32,
+    /// The pointer in the window as a fraction of its width and height, not clamped.
+    pub x: f32,
+    pub y: f32,
+    /// The title's picture in the window: left, top, right, bottom, as fractions.
+    pub picture: [f32; 4],
+}
+
+impl PointerView {
+    /// The `size` of a v1.6 answer: the smallest a host accepts.
+    pub const SIZE_V1_6: u32 = 32;
+}
+
+/// Raw C-ABI v1.6 table for more input: mouse buttons, pad extras, the pointer over the whole
+/// window, and rumble.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct InputMoreApi {
+    pub ctx: usize,
+    /// `MOUSE_*` held now; 0 while the window is unfocused or the mouse is off.
+    pub mouse_buttons: unsafe extern "C" fn(ctx: usize) -> u32,
+    /// `PAD_EXTRA_*` held on `slot`; 0 without a pad.
+    pub pad_extras: unsafe extern "C" fn(ctx: usize, slot: u32) -> u32,
+    /// `false` exactly when `pointer_pos` is, or when `out.size` is below 32.
+    pub pointer_view: unsafe extern "C" fn(ctx: usize, out: *mut PointerView) -> bool,
+    /// Shakes `slot` for `duration_ms` (at most 10 s; 0 stops this mod's shaking).
+    pub rumble: unsafe extern "C" fn(ctx: usize, slot: u32, low: u16, high: u16, duration_ms: u32) -> bool,
+}
+
+impl InputMoreApi {
+    /// A table whose calls all answer nothing; hosts fill the real one.
+    pub fn unsupported(ctx: usize) -> Self {
+        unsafe extern "C" fn mouse_buttons(_: usize) -> u32 {
+            0
+        }
+        unsafe extern "C" fn pad_extras(_: usize, _: u32) -> u32 {
+            0
+        }
+        unsafe extern "C" fn pointer_view(_: usize, _: *mut PointerView) -> bool {
+            false
+        }
+        unsafe extern "C" fn rumble(_: usize, _: u32, _: u16, _: u16, _: u32) -> bool {
+            false
+        }
+        Self { ctx, mouse_buttons, pad_extras, pointer_view, rumble }
+    }
+}
+
 /// Safe Rust wrapper around [`InputApi`].
 #[derive(Clone, Copy)]
 pub struct Input {

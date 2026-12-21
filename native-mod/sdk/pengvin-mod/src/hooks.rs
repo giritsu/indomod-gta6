@@ -430,7 +430,7 @@ pub struct MemoryExtApi {
     pub current_script_thread: unsafe extern "C" fn(ctx: usize) -> usize,
     /// Registers a per-script-thread observer. Returns a non-zero handle or `0` on failure.
     pub register_script_observer:
-        unsafe extern "C" fn(ctx: usize, cb: ScriptObserverFn, user: usize) -> u64,
+        unsafe extern "C" fn(ctx: usize, cb: Option<ScriptObserverFn>, user: usize) -> u64,
     /// Unregisters a previously registered script observer handle owned by this mod.
     pub unregister_script_observer: unsafe extern "C" fn(ctx: usize, handle: u64) -> bool,
     /// Patches `len` live bytes at `addr`, verifying `expected` first when non-null.
@@ -512,7 +512,7 @@ impl MemoryExt {
         cb: ScriptObserverFn,
         user: usize,
     ) -> Option<u64> {
-        let handle = unsafe { (self.api.register_script_observer)(self.api.ctx, cb, user) };
+        let handle = unsafe { (self.api.register_script_observer)(self.api.ctx, Some(cb), user) };
         (handle != 0).then_some(handle)
     }
 

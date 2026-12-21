@@ -24,9 +24,9 @@ extern "C" {
 #endif
 
 #define PENGVIN_MOD_ABI_VERSION 1u
-/* Newest minor ABI version this header describes (1.4); a mod names the one it needs as
- * `abi = "1.4"` in mod.toml, and a host refuses one newer than its own. */
-#define PENGVIN_MOD_ABI_MINOR 4u
+/* Newest minor ABI version this header describes (1.6); a mod names the one it needs as
+ * `abi = "1.6"` in mod.toml, and a host refuses one newer than its own. */
+#define PENGVIN_MOD_ABI_MINOR 6u
 #define PENGVIN_MOD_ENTRY_SYMBOL "pengvin_mod_entry"
 
 /* Borrowed UTF-8 byte view (no trailing NUL required). */
@@ -632,7 +632,12 @@ typedef struct pengvin_file_watcher {
     int64_t (*after_read)(
         uintptr_t user, uint64_t token, const pengvin_read_info_t *read,
         uint8_t *out, size_t out_len, size_t filled, uint64_t cookie);
+    /* ABI v1.6, read when size covers it. Once per DirectStorage open of a file this watcher
+       claimed: object is the file object the title gets back. On the opening thread. */
+    void (*on_object)(uintptr_t user, uint64_t token, uintptr_t object);
 } pengvin_file_watcher_t;
+#define PENGVIN_FILE_WATCHER_SIZE_V1 40u
+#define PENGVIN_FILE_WATCHER_SIZE_V1_6 48u
 
 typedef void (*pengvin_vk_proc_fn)(void);
 typedef pengvin_vk_proc_fn (*pengvin_vk_get_device_proc_addr_fn)(
@@ -928,6 +933,422 @@ typedef struct pengvin_programs_api {
     int32_t (*run)(uintptr_t ctx, const pengvin_program_run_t *run, pengvin_program_started_t *started);
 } pengvin_programs_api_t;
 
+/* --- ABI v1.5: console commands --- */
+
+/* On the title thread, reply exactly once before returning. argv and reply_ctx are borrowed
+   for this call only. The host copies the UTF-8 result or error message (up to 64 KiB) synchronously. */
+typedef void (*pengvin_command_reply_fn)(uintptr_t reply_ctx, bool ok, pengvin_utf8_t text);
+typedef void (*pengvin_command_fn)(uintptr_t user, const pengvin_utf8_t *argv, size_t argc,
+                                   pengvin_command_reply_fn reply, uintptr_t reply_ctx);
+
+typedef struct pengvin_command_desc {
+    uint32_t size;
+    pengvin_utf8_t name; /* local action, 128 bytes, [A-Za-z0-9_-]+ as for the mod id */
+    pengvin_utf8_t help; /* one line, up to 1024 bytes */
+    pengvin_utf8_t arguments; /* JSON array of objects with name and type, up to 16 KiB */
+    pengvin_command_fn callback;
+    uintptr_t user;
+    /* Optional. On success, called once on rollback or before shutdown, after callbacks finish. */
+    void (*release)(uintptr_t user);
+} pengvin_command_desc_t;
+
+/* --- ABI v1.6: the session, memory regions, detour chains, code near the title, more input,
+   the pause menu --- */
+
+/* The title's own paths and the end of the session. */
+typedef struct pengvin_session_api {
+    uintptr_t ctx;
+    /* Ends the title as the pause menu's Exit Game does: PengVIn saves its settings, the title
+       suspends, mods get shutdown, and the process ends. Any thread; returns at once. true when
+       accepted or an exit is already under way; false during pengvin_mod_entry or on a host that
+       cannot end the title. */
+    bool (*request_exit)(uintptr_t ctx);
+    /* Frees a canvas this mod made, from any thread, outside an overlay pass: it is gone from the
+       next pass on, before any mod draws. false when id is not a live canvas of this mod. PengVIn
+       also frees every canvas a mod still holds when the mod closes. */
+    bool (*canvas_release)(uintptr_t ctx, uint32_t id);
+    /* A host path to the path the title opens it by (as G:\... inside the title's folder, else
+       Z:\...). Returns the full UTF-8 length without the NUL, writing at most cap - 1 bytes and a
+       NUL; 0 for a relative, empty or invalid path. Any thread. */
+    size_t (*to_title_path)(uintptr_t ctx, pengvin_utf8_t host_path, uint8_t *out, size_t cap);
+    /* A path the title would open to the host file it reaches, resolved as the title's CreateFileW
+       does; same return as to_title_path, and 0 when nothing is there. Any thread. */
+    size_t (*to_host_path)(uintptr_t ctx, pengvin_utf8_t title_path, uint8_t *out, size_t cap);
+} pengvin_session_api_t;
+
+/* VirtualQuery's states, types and owners, in Win32 values. */
+#define PENGVIN_MEM_COMMIT 0x1000u
+#define PENGVIN_MEM_RESERVE 0x2000u
+#define PENGVIN_MEM_FREE 0x10000u
+#define PENGVIN_MEM_PRIVATE 0x20000u
+#define PENGVIN_MEM_MAPPED 0x40000u
+#define PENGVIN_MEM_IMAGE 0x1000000u
+#define PENGVIN_REGION_OWNER_TITLE 1u /* the title's own reservations (VirtualAlloc, views) */
+#define PENGVIN_REGION_OWNER_IMAGE 2u /* the title's image, host libraries, PengVIn's stubs */
+#define PENGVIN_REGION_OWNER_HOST 3u /* any other memory: the heap, mappings, stacks */
+
+typedef struct pengvin_memory_region {
+    uint32_t size; /* set by the caller: sizeof(pengvin_memory_region_t) */
+    uint32_t owner; /* PENGVIN_REGION_OWNER_*, 0 when free */
+    uintptr_t base; /* the page holding the address */
+    /* The start of the reservation, image or mapping; 0 when free. Neighbouring host mappings
+       of the same kind may be one mapping. */
+    uintptr_t allocation_base;
+    uint64_t region_size; /* from base to the end of the run alike in state, protect and type */
+    uint32_t state; /* PENGVIN_MEM_COMMIT, _RESERVE or _FREE */
+    uint32_t protect; /* PAGE_*; 0 unless committed */
+    uint32_t allocation_protect; /* PAGE_* */
+    uint32_t kind; /* VirtualQuery's Type: PENGVIN_MEM_PRIVATE, _MAPPED or _IMAGE; 0 when free */
+} pengvin_memory_region_t;
+
+typedef struct pengvin_regions_api {
+    uintptr_t ctx;
+    /* VirtualQuery over the whole process: the title's memory as the title's VirtualQuery sees
+       it, and every other mapping as Windows would show it. Any thread except inside
+       code.patch_paused. false only when out is NULL, out->size is below 48, or addr is past
+       user space; an unmapped address is a PENGVIN_MEM_FREE answer. */
+    bool (*query)(uintptr_t ctx, uintptr_t addr, pengvin_memory_region_t *out);
+} pengvin_regions_api_t;
+
+/* Detour chains: any number of mods hook one function; the newest runs first and its original
+   calls the one before it. install_detour still holds a function alone. */
+#define PENGVIN_HOOK_OK 0u
+#define PENGVIN_HOOK_INVALID 1u /* bad desc, target not title code, or detour not executable */
+#define PENGVIN_HOOK_BYTES_DIFFER 2u /* expected does not match the function's own bytes */
+#define PENGVIN_HOOK_UNSUPPORTED 3u /* the first instructions cannot be moved */
+#define PENGVIN_HOOK_NO_MEMORY 4u /* no memory within reach of the target */
+#define PENGVIN_HOOK_BUSY 5u /* the jump could not be written or restored now */
+#define PENGVIN_HOOK_TAKEN 6u /* install_detour holds it, or another hook covers its bytes */
+#define PENGVIN_HOOK_NOT_FOUND 7u /* no such handle or detour of this mod */
+
+typedef struct pengvin_detour_desc {
+    uint32_t size; /* sizeof(pengvin_detour_desc_t) */
+    uint32_t flags; /* 0 */
+    uintptr_t target;
+    const uint8_t *expected; /* NULL, or expected_len bytes the function starts with */
+    size_t expected_len; /* 0, or 5 to 32 */
+    uintptr_t detour; /* Win64 code */
+    uintptr_t *out_original; /* optional, 8-aligned: set before the detour goes live */
+} pengvin_detour_desc_t;
+
+typedef struct pengvin_detours_api {
+    uintptr_t ctx;
+    /* PENGVIN_HOOK_*; on OK *out_handle names the link. The original stays callable for the
+       life of the process. Any thread. */
+    uint32_t (*install)(uintptr_t ctx, const pengvin_detour_desc_t *desc, uint64_t *out_handle);
+    /* Unlinks; never fails for a live handle. The function's bytes come back with the last link. */
+    uint32_t (*remove)(uintptr_t ctx, uint64_t handle);
+    /* Off: calls skip this link and go on down the chain; a call already inside finishes. */
+    uint32_t (*set_enabled)(uintptr_t ctx, uint64_t handle, bool enabled);
+    /* The same for this mod's install_detour detour on target. */
+    uint32_t (*set_target_enabled)(uintptr_t ctx, uintptr_t target, bool enabled);
+} pengvin_detours_api_t;
+
+/* Code a mod builds near the title, and patches made with every other title thread stopped. */
+#define PENGVIN_CODE_OK 0u
+#define PENGVIN_CODE_INVALID 1u
+#define PENGVIN_CODE_MISMATCH 2u /* expected bytes differ; nothing was written */
+#define PENGVIN_CODE_BUSY 3u /* a thread stayed inside a patch, or threads did not stop in time */
+#define PENGVIN_CODE_FAILED 4u /* the protection change was refused */
+#define PENGVIN_CODE_PATCH_MAX 64u
+
+typedef struct pengvin_code_patch {
+    uint32_t size; /* sizeof(pengvin_code_patch_t) */
+    uint32_t len; /* 1 to PENGVIN_CODE_PATCH_MAX */
+    uintptr_t addr; /* in the title's image or one of this mod's near blocks */
+    const uint8_t *expected; /* NULL, or len bytes the site must hold */
+    const uint8_t *bytes; /* len bytes to write */
+    uint8_t *out_previous; /* NULL, or len bytes: what the site held */
+} pengvin_code_patch_t;
+
+typedef struct pengvin_code_api {
+    uintptr_t ctx;
+    /* Zeroed whole pages, every byte within rel32 reach of every byte of the title's image.
+       access: PAGE_READWRITE (4) or PAGE_EXECUTE_READWRITE (0x40). 0 on failure. Any thread. */
+    uintptr_t (*near_alloc)(uintptr_t ctx, size_t len, uint32_t access);
+    /* Pages inside one of this mod's blocks: PAGE_READWRITE, PAGE_EXECUTE_READ or
+       PAGE_EXECUTE_READWRITE. */
+    bool (*near_protect)(uintptr_t ctx, uintptr_t addr, size_t len, uint32_t access);
+    /* A block's base, once nothing can run in it any more. */
+    bool (*near_free)(uintptr_t ctx, uintptr_t addr);
+    /* Stops every other title thread. While any thread is inside a patch, lets them run, yields
+       and tries again, up to attempts times (then BUSY). Otherwise checks every expected
+       (MISMATCH writes nothing), writes every patch and lets the threads run. Any thread. */
+    uint32_t (*patch_paused)(
+        uintptr_t ctx, const pengvin_code_patch_t *patches, size_t count, uint32_t attempts);
+    /* RtlAddFunctionTable and RtlDeleteFunctionTable for code in this mod's near blocks, every
+       entry's code in the same block; the entries and their unwind data stay in place until
+       deleted. Deleted when the mod closes, and by near_free of a block holding its code, its
+       entries or their unwind data. */
+    bool (*add_function_table)(uintptr_t ctx, const void *functions, uint32_t count, uint64_t base);
+    bool (*delete_function_table)(uintptr_t ctx, const void *functions);
+} pengvin_code_api_t;
+
+/* Mouse buttons held, in on_mouse's bit order. */
+#define PENGVIN_MOUSE_LEFT (1u << 0)
+#define PENGVIN_MOUSE_RIGHT (1u << 1)
+#define PENGVIN_MOUSE_MIDDLE (1u << 2)
+#define PENGVIN_MOUSE_X1 (1u << 3)
+#define PENGVIN_MOUSE_X2 (1u << 4)
+
+/* Pad buttons the title never sees. */
+#define PENGVIN_PAD_EXTRA_GUIDE (1u << 0) /* Guide, PS or Home */
+#define PENGVIN_PAD_EXTRA_TOUCHPAD (1u << 1) /* the touchpad's click */
+/* The pad's own Back, View, Create or Share button, before PengVIn makes the touchpad View. */
+#define PENGVIN_PAD_EXTRA_CREATE (1u << 2)
+
+#define PENGVIN_POINTER_IN_WINDOW (1u << 0)
+#define PENGVIN_POINTER_IN_PICTURE (1u << 1)
+
+typedef struct pengvin_pointer_view {
+    uint32_t size; /* set by the caller: sizeof(pengvin_pointer_view_t) */
+    uint32_t flags; /* PENGVIN_POINTER_IN_* */
+    /* The pointer in the window as a fraction of its width and height, not clamped. */
+    float x;
+    float y;
+    /* The title's picture in the window: left, top, right, bottom, as fractions. */
+    float picture[4];
+} pengvin_pointer_view_t;
+
+typedef struct pengvin_input_more_api {
+    uintptr_t ctx;
+    /* PENGVIN_MOUSE_* held now; 0 while the window is unfocused or the mouse is off. Any thread. */
+    uint32_t (*mouse_buttons)(uintptr_t ctx);
+    /* PENGVIN_PAD_EXTRA_* held on slot; 0 without a pad. Any thread. */
+    uint32_t (*pad_extras)(uintptr_t ctx, uint32_t slot);
+    /* Where the pointer is over the whole window, black bars included. false exactly when
+       input.pointer_pos is, or when out->size is below 32. Any thread. */
+    bool (*pointer_view)(uintptr_t ctx, pengvin_pointer_view_t *out);
+    /* Shakes slot's motors (low the heavy left one, high the light right one, as XInputSetState)
+       for duration_ms, at most 10 s; 0 ms stops this mod's shaking. Each motor runs at the most
+       the title or any mod asks; scaled by the player's rumble strength. Any thread. */
+    bool (*rumble)(uintptr_t ctx, uint32_t slot, uint16_t low, uint16_t high, uint32_t duration_ms);
+} pengvin_input_more_api_t;
+
+/* Whose row of the title's pause menu a UI node is. */
+#define PENGVIN_PAUSE_ROW_TITLE 0u /* the title's own, or a row nobody claimed */
+#define PENGVIN_PAUSE_ROW_HOST 1u /* PengVIn's own rows */
+#define PENGVIN_PAUSE_ROW_THIS 2u /* claimed by the calling mod */
+#define PENGVIN_PAUSE_ROW_OTHER 3u /* claimed by another mod */
+
+typedef struct pengvin_pause_menu_api {
+    uintptr_t ctx;
+    /* row is the address of the row's UI node. Any thread; meaningful while the pause page is up. */
+    uint32_t (*row_owner)(uintptr_t ctx, uintptr_t row);
+    /* Claims a row until the pause page closes; false when it is PengVIn's or another mod's. */
+    bool (*claim_row)(uintptr_t ctx, uintptr_t row);
+} pengvin_pause_menu_api_t;
+
+/* Watching the title's calls of one native from its scripts. On the script thread, inside the
+   call; args and results are the native's own. */
+typedef bool (*pengvin_native_pre_fn)(uintptr_t user, uint64_t hash, const uint64_t *args,
+                                      uint32_t argc, uint64_t *results); /* true: skip the native */
+typedef void (*pengvin_native_post_fn)(uintptr_t user, uint64_t hash, const uint64_t *args,
+                                       uint32_t argc, const uint64_t *results);
+
+typedef struct pengvin_native_watch_desc {
+    uint32_t size; /* sizeof(pengvin_native_watch_desc_t) */
+    uint64_t hash;
+    pengvin_native_pre_fn pre; /* either may be NULL */
+    pengvin_native_post_fn post;
+    uintptr_t user;
+} pengvin_native_watch_desc_t;
+
+typedef struct pengvin_native_watch_api {
+    uintptr_t ctx;
+    /* A nonzero handle, or 0 when refused (unknown hash). Any thread. */
+    uint64_t (*watch)(uintptr_t ctx, const pengvin_native_watch_desc_t *desc);
+    /* Returns once no callback of the watch runs. Not from inside one of its callbacks. */
+    bool (*unwatch)(uintptr_t ctx, uint64_t handle);
+} pengvin_native_watch_api_t;
+
+#define PENGVIN_WINDOW_FOCUSED (1u << 0)
+#define PENGVIN_WINDOW_VISIBLE (1u << 1)
+#define PENGVIN_WINDOW_OCCLUDED (1u << 2)
+#define PENGVIN_WINDOW_OCCLUSION_KNOWN (1u << 3)
+
+typedef struct pengvin_keyboard_api {
+    uintptr_t ctx;
+    /* The text the player's keyboard layout types for vk with PENGVIN_MOD_* modifiers held:
+       its full UTF-8 length, writing at most cap bytes (no NUL); 0 for none or a dead key. */
+    size_t (*key_text)(uintptr_t ctx, uint8_t vk, uint8_t modifiers, uint8_t *out, size_t cap);
+    /* MapVirtualKey(vk, MAPVK_VK_TO_VSC_EX); 0 for none. */
+    uint32_t (*scan_code)(uintptr_t ctx, uint8_t vk);
+    /* PENGVIN_WINDOW_* of the title's window. */
+    uint32_t (*window_state)(uintptr_t ctx);
+} pengvin_keyboard_api_t;
+
+typedef struct pengvin_host_net_api {
+    uintptr_t ctx;
+    /* A TCP socket listening on the machine's own 127.0.0.1:port, outside the title's network.
+       The descriptor (O_NONBLOCK, O_CLOEXEC; the mod's, closed by PengVIn when the mod closes)
+       or -errno: -EACCES without network = true in mod.toml, -EADDRINUSE, -EINVAL, -ENOSYS
+       with no helper. Port 0 picks a free one; *out_port, when not NULL, gets the bound port. */
+    int32_t (*listen_host_loopback)(uintptr_t ctx, uint16_t port, uint32_t backlog, uint16_t *out_port);
+} pengvin_host_net_api_t;
+
+/* pengvin_http_answer_t.flags: the body was longer than the request's body_cap and is cut there. */
+#define PENGVIN_HTTP_TRUNCATED (1u << 0)
+/* The most body bytes a request may keep. */
+#define PENGVIN_HTTP_MOST_BODY (16u << 20)
+/* The longest a request may take. */
+#define PENGVIN_HTTP_MOST_TIMEOUT_MS 120000u
+/* The most GETs one mod may have waiting at once. */
+#define PENGVIN_HTTP_MOST_WAITING 16u
+
+/* What a GET came to. Lent to done for the call only. */
+typedef struct pengvin_http_answer {
+    /* 0, or -errno: -ETIMEDOUT (timeout_ms or connect_timeout_ms ran out), -EHOSTUNREACH (the
+       host's name did not resolve), -ECONNREFUSED, -ECONNRESET (the connection dropped or the
+       server answered nothing), -EPROTO (TLS, the certificate, a redirect off HTTPS, or a reply
+       that is not HTTP), -ELOOP (more than 10 redirects), -ENOSYS (no curl on the machine),
+       -EIO otherwise. */
+    int32_t error;
+    /* The status of the last response, redirects followed (any status, 200 or not); 0 when error
+       is not 0. */
+    uint32_t status;
+    uint32_t flags; /* PENGVIN_HTTP_* */
+    uint32_t reserved;
+    const uint8_t *body; /* the body as received (not decompressed: none is asked for) */
+    uint64_t len;
+} pengvin_http_answer_t;
+
+typedef struct pengvin_http_get {
+    uint32_t size; /* set by the caller: sizeof(pengvin_http_get_t) */
+    /* The whole request, redirects included: 1 to PENGVIN_HTTP_MOST_TIMEOUT_MS. */
+    uint32_t timeout_ms;
+    /* Resolving the host's name and connecting: 1 to timeout_ms; 0 means timeout_ms. */
+    uint32_t connect_timeout_ms;
+    uint32_t reserved; /* 0 */
+    /* An https:// URL, at most 8 KiB. Redirects are followed, HTTPS only, at most 10. */
+    pengvin_utf8_t url;
+    /* Request headers as "Name: value" lines, each ended by "\r\n" or "\n", at most 16 KiB;
+       empty for none. Nothing else is sent but Host and, unless given here, an Accept of any
+       type: no User-Agent unless given here. */
+    pengvin_utf8_t headers;
+    /* The most body bytes kept: 1 to PENGVIN_HTTP_MOST_BODY. A longer body is cut there, flagged
+       PENGVIN_HTTP_TRUNCATED, and the transfer stops there. */
+    uint64_t body_cap;
+    /* Called once with the answer, on a PengVIn thread of its own (never a title thread), unless
+       cancelled first or the mod closes. handle is what get returned. */
+    void (*done)(uintptr_t user, int64_t handle, const pengvin_http_answer_t *answer);
+    uintptr_t user;
+} pengvin_http_get_t;
+
+/* HTTPS GETs, made outside the title's network by PengVIn's helper with curl, as PengVIn makes its
+   own requests. Only for a mod whose mod.toml says network = true. */
+typedef struct pengvin_http_api {
+    uintptr_t ctx;
+    /* Starts a GET: its handle (above 0), or -errno: -EACCES without network = true in mod.toml,
+       -EINVAL for a request out of bounds (size, URL not https:// or not printable ASCII, a
+       header line not "Name: value", a time or cap out of range, done NULL, reserved not 0),
+       -EAGAIN with PENGVIN_HTTP_MOST_WAITING waiting already, -ENOSYS with no helper,
+       -ECANCELED once the mod is closing (from its shutdown or a thread still running). The
+       request's strings are copied before it returns. Any thread. */
+    int64_t (*get)(uintptr_t ctx, const pengvin_http_get_t *request);
+    /* Cancels a GET: the transfer stops, and done is not called once this returns (if done is
+       running on another thread, this waits for it; from inside done it does not wait). Unknown,
+       answered or another mod's handles are ignored. Every GET of a mod is cancelled when it
+       closes. Any thread. */
+    void (*cancel)(uintptr_t ctx, int64_t handle);
+} pengvin_http_api_t;
+
+/* A mod's own blobs in the title's save containers, kept beside the title's. A blob name is
+   1 to 64 printable ASCII characters; each mod's names are its own, and the title never sees
+   them. */
+#define PENGVIN_SAVE_BLOB_MOST 65536u
+#define PENGVIN_SAVE_ABSENT (-1)
+#define PENGVIN_SAVE_FAILED (-2)
+
+/* Lent for one watcher callback. */
+typedef struct pengvin_save_blobs {
+    uintptr_t ctx;
+    /* The blob's full length, writing at most cap bytes; PENGVIN_SAVE_ABSENT or _FAILED. */
+    int64_t (*read)(uintptr_t ctx, pengvin_utf8_t name, uint8_t *out, size_t cap);
+    /* In on_write only: joins the title's update. false for a bad name or too large a blob. */
+    bool (*write)(uintptr_t ctx, pengvin_utf8_t name, const uint8_t *data, size_t len);
+    bool (*erase)(uintptr_t ctx, pengvin_utf8_t name);
+    /* Whether the title's own read or update names this blob: in on_read, a blob it asked for
+       (a read asking for no names asks for all); in on_write, one it writes or erases. */
+    bool (*title_touches)(uintptr_t ctx, pengvin_utf8_t name);
+} pengvin_save_blobs_t;
+
+typedef struct pengvin_save_watcher {
+    uint32_t size; /* sizeof(pengvin_save_watcher_t) */
+    /* The title is about to read blobs from container. */
+    void (*on_read_begins)(uintptr_t user, pengvin_utf8_t container);
+    /* The title has read blobs from container; blobs reads this mod's own from it. */
+    void (*on_read)(uintptr_t user, pengvin_utf8_t container, const pengvin_save_blobs_t *blobs);
+    /* The title submits an update of container; blobs' writes and erases join it. */
+    void (*on_write)(uintptr_t user, pengvin_utf8_t container, const pengvin_save_blobs_t *blobs);
+    /* After on_write: whether the title's submit of that update was accepted. */
+    void (*on_write_done)(uintptr_t user, pengvin_utf8_t container, bool accepted);
+} pengvin_save_watcher_t;
+
+typedef struct pengvin_saves_api {
+    uintptr_t ctx;
+    /* Callbacks run on the title thread doing the save work. A nonzero handle, or 0. */
+    uint64_t (*watch)(uintptr_t ctx, const pengvin_save_watcher_t *watcher, uintptr_t user);
+    bool (*unwatch)(uintptr_t ctx, uint64_t handle);
+    /* Reads one blob from container now, outside the title's own reads; may wait on the disk.
+       As pengvin_save_blobs_t's read. Any thread. */
+    int64_t (*read_now)(uintptr_t ctx, pengvin_utf8_t container, pengvin_utf8_t name,
+                        uint8_t *out, size_t cap);
+} pengvin_saves_api_t;
+
+/* More about hooked functions. */
+typedef struct pengvin_detours_more_api {
+    uintptr_t ctx;
+    /* The title's own bytes at target..target + len, as its executable holds them once relocated
+       (read from the file, not from memory): the same whatever jumps, detour chains, PengVIn's own
+       hooks or patches are written there now. false when out is NULL, len is 0, the range is not
+       all inside the title's image, or its executable cannot be read. May read the disk. Any
+       thread. */
+    bool (*original_bytes)(uintptr_t ctx, uintptr_t target, uint8_t *out, size_t len);
+} pengvin_detours_more_api_t;
+
+/* The most points one window.sample_shown call reads. */
+#define PENGVIN_SAMPLE_SHOWN_MAX 64u
+
+/* A pixel of the title window, from its top left. */
+typedef struct pengvin_window_point {
+    int32_t x;
+    int32_t y;
+} pengvin_window_point_t;
+
+/* The title window. */
+typedef struct pengvin_window_api {
+    uintptr_t ctx;
+    /* Asks the pointer hidden over the title window (true) or no longer (false), as the title's
+       own window hides it over its client area while a pad plays. Hidden while any mod asks it
+       hidden and no mod asks it visible with input.set_cursor_visible: visible wins. Outside the
+       window the pointer is never hidden; while PengVIn's mouse look holds the pointer it is
+       hidden anyway. Cleared when the mod closes. Takes effect at PengVIn's next pointer poll.
+       Any thread. */
+    void (*set_cursor_hidden)(uintptr_t ctx, bool hidden);
+    /* Reads what the window shows of the title at count points (at most
+       PENGVIN_SAMPLE_SHOWN_MAX) given in window pixels: the window is *out_width x *out_height
+       pixels, as presented to it. out_rgba gets 4 bytes per point, in order: 8-bit sRGB red, green
+       and blue with alpha 255 where the point shows the title's picture, or 0, 0, 0, 0 where it
+       falls in the black bars around it. What is read is the title's own frame with its own UI,
+       composed as PengVIn presents it and as PengVIn's screenshots see it (an HDR picture mapped
+       to SDR), at the frame's own size: each point reads the frame pixel under its centre, not
+       the window's scaled blend. PengVIn's splash, HUD and mods' overlays drawn over the picture
+       are not in it.
+       count 0 answers the window's size alone, at once. Otherwise blocks the calling thread until
+       PengVIn's next present has been read back, about one to two frames; false after 1 s with no
+       present. Costs nothing while no mod calls it; each call composes the title's picture once on
+       the GPU at its own size and reads back count pixels.
+       false when points or out_rgba is NULL with count > 0, count is above
+       PENGVIN_SAMPLE_SHOWN_MAX, a point is outside the window, the window changed size before the
+       present read it, nothing was presented yet, or it is called on one of the title's threads or
+       from a callback on the thread handing the title's work and presents to the GPU (it would
+       wait for itself). out_width and out_height may be NULL; written only on true. Any other
+       thread. */
+    bool (*sample_shown)(uintptr_t ctx, const pengvin_window_point_t *points, uint32_t count,
+                         uint8_t *out_rgba, uint32_t *out_width, uint32_t *out_height);
+} pengvin_window_api_t;
+
 /* --- Root HostApi & ModCallbacks --- */
 
 typedef struct pengvin_host_api {
@@ -964,6 +1385,24 @@ typedef struct pengvin_host_api {
     /* ABI v1.4 */
     pengvin_screens_api_t screens;
     pengvin_programs_api_t programs;
+    /* ABI v1.5. During entry only. Copies metadata and stages mod.<mod-id>.<name>. */
+    bool (*register_command)(uintptr_t ctx, const pengvin_command_desc_t *desc);
+    /* ABI v1.6. The folder holding the title's executable (the title's G: drive), absolute;
+       empty when the host has none or it is not UTF-8. */
+    pengvin_utf8_t title_dir;
+    pengvin_session_api_t session;
+    pengvin_regions_api_t regions;
+    pengvin_detours_api_t detours;
+    pengvin_code_api_t code;
+    pengvin_input_more_api_t input_more;
+    pengvin_pause_menu_api_t pause_menu;
+    pengvin_native_watch_api_t native_watch;
+    pengvin_keyboard_api_t keyboard;
+    pengvin_host_net_api_t net;
+    pengvin_saves_api_t saves;
+    pengvin_detours_more_api_t detours_more;
+    pengvin_window_api_t window;
+    pengvin_http_api_t http;
 } pengvin_host_api_t;
 
 typedef struct pengvin_mod_callbacks {
@@ -998,7 +1437,7 @@ PENGVIN_STATIC_ASSERT(sizeof(pengvin_pad_t) == 28, "pengvin_pad_t size mismatch"
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_regs_t) == 0x190, "pengvin_regs_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_mesh_vertex_t) == 32, "pengvin_mesh_vertex_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_overlay_t) == 208, "pengvin_overlay_t size mismatch");
-PENGVIN_STATIC_ASSERT(sizeof(pengvin_file_watcher_t) == 40, "pengvin_file_watcher_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_file_watcher_t) == 48, "pengvin_file_watcher_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_read_info_t) == 64, "pengvin_read_info_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_read_plan_t) == 24, "pengvin_read_plan_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_pre_upscale_frame_t) == 80, "pengvin_pre_upscale_frame_t size mismatch");
@@ -1018,7 +1457,31 @@ PENGVIN_STATIC_ASSERT(sizeof(pengvin_screens_api_t) == 32, "pengvin_screens_api_
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_program_run_t) == 32, "pengvin_program_run_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_program_started_t) == 48, "pengvin_program_started_t size mismatch");
 PENGVIN_STATIC_ASSERT(sizeof(pengvin_programs_api_t) == 16, "pengvin_programs_api_t size mismatch");
-PENGVIN_STATIC_ASSERT(sizeof(pengvin_host_api_t) == 1216, "pengvin_host_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_command_desc_t) == 80, "pengvin_command_desc_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_session_api_t) == 40, "pengvin_session_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_memory_region_t) == 48, "pengvin_memory_region_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_regions_api_t) == 16, "pengvin_regions_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_detour_desc_t) == 48, "pengvin_detour_desc_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_detours_api_t) == 40, "pengvin_detours_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_code_patch_t) == 40, "pengvin_code_patch_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_code_api_t) == 56, "pengvin_code_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_pointer_view_t) == 32, "pengvin_pointer_view_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_input_more_api_t) == 40, "pengvin_input_more_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_pause_menu_api_t) == 24, "pengvin_pause_menu_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_native_watch_desc_t) == 40, "pengvin_native_watch_desc_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_native_watch_api_t) == 24, "pengvin_native_watch_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_keyboard_api_t) == 32, "pengvin_keyboard_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_host_net_api_t) == 16, "pengvin_host_net_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_save_blobs_t) == 40, "pengvin_save_blobs_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_save_watcher_t) == 40, "pengvin_save_watcher_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_saves_api_t) == 32, "pengvin_saves_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_detours_more_api_t) == 16, "pengvin_detours_more_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_window_point_t) == 8, "pengvin_window_point_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_window_api_t) == 24, "pengvin_window_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_http_answer_t) == 32, "pengvin_http_answer_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_http_get_t) == 72, "pengvin_http_get_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_http_api_t) == 24, "pengvin_http_api_t size mismatch");
+PENGVIN_STATIC_ASSERT(sizeof(pengvin_host_api_t) == 1624, "pengvin_host_api_t size mismatch");
 #endif
 
 #ifdef __cplusplus
