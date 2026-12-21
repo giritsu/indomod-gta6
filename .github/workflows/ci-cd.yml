@@ -147,6 +147,7 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           VER: ${{ needs.build-pengvin.outputs.version }}
         run: |
@@ -170,11 +171,12 @@ jobs:
           > Early development pre-release — patches memory only and never modifies game files on disk.
           EOF
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-artifacts/* --clobber
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md $PRERELEASE_FLAG
+          if gh release view "$TAG" -R "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-artifacts/* -R "$GH_REPO" --clobber
+            gh release edit "$TAG" -R "$GH_REPO" --notes-file /tmp/release-notes.md $PRERELEASE_FLAG
           else
             gh release create "$TAG" release-artifacts/* \
+              -R "$GH_REPO" \
               --title "IndoMod GTA VI ${TAG}" \
               --notes-file /tmp/release-notes.md \
               $PRERELEASE_FLAG
