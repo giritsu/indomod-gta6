@@ -151,9 +151,11 @@ jobs:
           TAG: ${{ github.ref_name }}
           VER: ${{ needs.build-pengvin.outputs.version }}
         run: |
-          PRERELEASE_FLAG=""
-          if [[ "$VER" == 0.0.* || "$VER" == *-* ]]; then
-            PRERELEASE_FLAG="--prerelease"
+          CREATE_FLAGS="--latest"
+          EDIT_FLAGS="--prerelease=false --latest"
+          if [[ "$VER" == *-* ]]; then
+            CREATE_FLAGS="--prerelease"
+            EDIT_FLAGS="--prerelease"
           fi
 
           cat > /tmp/release-notes.md <<EOF
@@ -168,16 +170,16 @@ jobs:
             Extract \`IndoMod.dll\`, \`indomod.ini\`, and \`indonesia.tsv\` into your Windows launcher/game folder.
           - **Checksums:** \`SHA256SUMS.txt\`
 
-          > Early development pre-release — patches memory only and never modifies game files on disk.
+          > Patches memory only and never modifies game files on disk.
           EOF
 
           if gh release view "$TAG" -R "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" release-artifacts/* -R "$GH_REPO" --clobber
-            gh release edit "$TAG" -R "$GH_REPO" --notes-file /tmp/release-notes.md $PRERELEASE_FLAG
+            gh release edit "$TAG" -R "$GH_REPO" --notes-file /tmp/release-notes.md $EDIT_FLAGS
           else
             gh release create "$TAG" release-artifacts/* \
               -R "$GH_REPO" \
               --title "IndoMod GTA VI ${TAG}" \
               --notes-file /tmp/release-notes.md \
-              $PRERELEASE_FLAG
+              $CREATE_FLAGS
           fi
