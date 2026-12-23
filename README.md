@@ -2,11 +2,13 @@
 
 Indonesian language translation mod for GTA VI (`game_scarlett_master.exe`, build 1.0.2.1). Supports both **PengVIn (Linux)** and **Windows Launcher** from a shared Rust core.
 
-> Status: **v0.0.1 (Early Development)**
+> Status: **v0.0.3**
 
 ## Features
 
 - Full Indonesian translation dictionary (`indonesia.tsv`: 575,001 hash entries + 73 exact-text entries).
+- Compatible with PengVIn ABI 1.4+ hosts; uses ABI 1.6 chained detours when available and falls back to legacy hooks on ABI 1.4–1.5 hosts.
+- Versioned release archives for PengVIn (Linux) and Windows Launcher, with SHA-256 checksums.
 - Live enable/disable toggle without removing hooks (pure passthrough when disabled).
 - Hot reload support for `indonesia.tsv` while the game is running.
 - Optional dump mode (`dump_en.tsv`) to log untranslated English strings.

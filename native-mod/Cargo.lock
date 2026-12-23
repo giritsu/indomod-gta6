@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "indomod-core"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "indomod-pengvin"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "indomod-core",
  "pengvin-mod",
@@ -16,7 +16,7 @@ dependencies = [
 
 [[package]]
 name = "indomod-windows"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "indomod-core",
 ]
