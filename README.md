@@ -2,7 +2,7 @@
 
 Indonesian language translation mod for GTA VI (`game_scarlett_master.exe`, build 1.0.2.1). Supports both **PengVIn (Linux)** and **Windows Launcher** from a shared Rust core.
 
-> Status: **v0.0.3**
+> Status: **v0.0.4**
 
 ## Features
 
