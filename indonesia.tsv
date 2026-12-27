@@ -533,7 +533,7 @@
 0x11B184B3	Mattia
 0x1C7518AB	Berarti kita tahu mood dia udah baikan deh.
 0x3E223E66	Jason
-0xE8A19191	Kami mau bikin kamu makin cuan! Capai target tabungan kamu agar berhak menerima pembayaran bunga ke rekening TABUNGAN KELUARGA kamu. Buka aplikasi BuckMe untuk info lebih lanjut.
+0xE8A19191	Kami mau transfer ke kamu lewat BuckMe! Capai target tabungan kamu biar berhak dapet pembayaran bunga ke rekening TABUNGAN KELUARGA kamu. Buka aplikasi BuckMe buat info lebih lanjut.
 0xE7149948	BuckMe
 0xFED52C8B	Tentu aja.
 0x78050E74	Lorena
@@ -868,7 +868,7 @@
 0x5A7A33E6	Dan beberapa foto buah beri itu! Kamu sekarang bagian dari sejarah Leonida, temanku!
 0xE5825F6F	Oke, iya deh, ini nomorku.
 0x125845EB	~sl:0:1.75~Oke! Duitnya baru aku kirim!~sl:0.24:2.25~Siapa tahu, mungkin aku ada kerjaan lagi nanti,~sl:0:1.56~kalau lenganku belum sembuh juga!~sl:0.14~Nanti aku hubungin kamu!
-0xB6E5ED42	Kamu kena Buck ~1$~
+0xB6E5ED42	Kamu menerima ~1$~ lewat BuckMe
 0x85BD8A44	Kyle
 0xF6E39B35	Lapwing Mallard
 0x5C0421B8	Pesawat Terakhir
@@ -5146,7 +5146,7 @@
 0x3333DA38	Minimum
 0x5D50AF31	Maksimal
 0x4D070DB6	Kamu nggak bisa menariknya kembali setelah ditransfer. Yakin?
-0x5677E165	Bucking Selesai
+0x5677E165	Transfer BuckMe Selesai
 0x67263192	Uang berhasil dipindah!
 0x422F1828	Keluarga
 0xB4CEB6BD	Carbine Rifle
@@ -5723,7 +5723,7 @@
 0x05DE45D5	Pelajar
 0x05FCF8DE	Softbox
 0x06F33E97	Warwick
-0x07560ABE	Buck Me
+0x07560ABE	BuckMe
 0x07C23E86	@San420
 0x07F67BE4	Latihan
 0x08229EBD	Senjata
@@ -6548,7 +6548,7 @@
 0x07F26E3F	Sopir Sahara
 0x082F492C	Komando Buddy
 0x0830D4D0	@drunkburrito
-0x084A7955	Dapet BuckMe
+0x084A7955	Pendapatan BuckMe
 0x08532D0D	Ichiro Yamada
 0x086B47C2	Lolos dari polisi
 0x08F32E5D	Emoji Ketawa
@@ -9115,7 +9115,7 @@
 0x0E39385E	Annis Venturas BLVD Elegy dan Caledonia Boulevard Garage ~BLIP_STYLE_GARAGE~ sekarang jadi punya kamu sebagai bagian dari ~b~GTA+~b~.
 0x1383CD9F	Kartu merah muda khusus yang menampilkan legenda baseball yang udah pensiun, Elias Delgado, mantan pemain untuk Vice City Flamingos.
 0x18966EB4	~b~La Polilla Negra~b~ pakai rumah terpencil ini di Watson Bay buat ngerencanain operasi dan nyimpen barang berharga.
-0x01F46099	Eh kamu udah cabut duluan sebelum aku sempat kasih receh gara-gara udah bantuin aku. Nanti aku kirim lewat buckme ya. Makasih banyak bro
+0x01F46099	Eh kamu udah cabut duluan sebelum aku sempat kasih receh gara-gara udah bantuin aku. Nanti aku kirim lewat BuckMe ya. Makasih banyak bro
 0x02006935	Kartu legacy emas yang menampilkan legenda baseball yang udah pensiun, Mateo Caballero, mantan pemain untuk Vice City Flamingos.
 0x02E50643	Bagus banget. Sekarang mobilnya perlu diberesin sebelum kita ketemu. Kamu bakal denger kabar dariku pas udah siap diambil.
 0x03C6450D	Bank besar dengan uang bertanda di lokasi yang dipasangi ~b~bom tinta~b~, sehingga mustahil kabur tanpa jejak.
@@ -9140,7 +9140,7 @@
 0x0C2A7B1B	Senapan serbu berlapis emas berlambang La Polilla Negra. Dicuri dari rumah terpencil di Watson Bay.
 0x117EA120	Pelacak canggih ~BLIP_STYLE_VEHICLE_STAT_TRK_ADV~ bakal berkedip pas mau aktif. Naikin kecepatan kamu biar nggak kena level buronan.
 0x1243AECB	Store n' Bolt Storage Lock Up, Willow Ave, Ambrosia #5. Apa pun yang tersisa semuanya buat kamu biiiiiitch. Makasih infonya.
-0x1C4CF8E7	Selesaiin target FAMILY SAVINGS kamu dan dapetin bunga dari kami buat ngamanin masa depan Bucking yang cerah buat keluarga kamu.
+0x1C4CF8E7	Selesaiin target TABUNGAN KELUARGA kamu dan dapetin bunga dari kami buat ngamanin masa depan cerah bareng BuckMe buat keluarga kamu.
 0x033B2B05	Donk dibuat dari Declasse Walton '81 dengan lapisan mutiara dan trim emas, ditemukan di tempat parkir Rockridge.
 0x1E3E264E	Senapan sniper yang dipakai buat pembunuhan oleh IAA. Ditemukan di atap gedung kondominium bertingkat di Washington Beach.
 0x075A8231	05-11 - 1.7 lbs~n~2.1 lbs~n~06-23 - 1.8 lbs~n~1.3 lbs~n~1.4 lbs~n~~n~1-999-320-9163~n~Tony
@@ -9209,7 +9209,7 @@
 0x1D4E6774	Lewati arenanya dan tembak target di setiap bagian. Ambil senjata selama di arena. Tembak kena semua target, atau kamu kena penalti.
 0x0411D884	Kamu di mana?? Pidatonya udah mulai. Petra Navarro marah besar. Dia mau kamu keluar dari tim keamanan. Mulai sekarang juga. Abe bakal marah!
 0x06C54631	Setelah semua yang kita lewati, kamu tinggalin aku ngadepin ini sendirian? Aku nggak bakal pernah ngelakuin itu ke kamu. Kamu nggak pantas dapet helm Papa Audacity.
-0x0C4E58EA	Capai target kamu buat dapetin uang di rekening TABUNGAN KELUARGA lewat skema bunga kami yang royal. Makin tinggi targetnya, makin mantap Bucking-nya!
+0x0C4E58EA	Capai target kamu buat dapetin uang di rekening TABUNGAN KELUARGA lewat skema bunga kami yang royal. Makin tinggi targetnya, makin maksimal pakai BuckMe!
 0x1C60125F	Hei, hotline orang hilang itu barusan ngechat aku? Kayaknya ada kasus baru terus mereka kirimin foto, dan mayatnya agak mirip Zach??
 0x06448D48	Kalau kamu atau siapa pun di keluarga kamu punya kondisi epilepsi atau fotosensitivitas, tolong konsultasikan dengan dokter dulu sebelum main game kami.
 0x09931B3D	Kamu bisa nyimpen manual dari menu Jeda atau nunggu sampai autosave-nya berhasil. Kalau keluar sebelum nyimpen, progres bisa hilang.
@@ -9247,7 +9247,7 @@
 0x01044934	Dengan bayaran $75,000, pengacara Abe Gonzalez bisa bikinin identitas baru buat kalian sebagai Mr. dan Mrs. Walker. Bayar biayanya lewat BuckMe ke Lucretia Law Group.
 0x04F939EF	Rumah kecil di Port Gellhorn yang dipakai Kolt & Associates buat pesta dan nyimpen paket narkoba buat diedarin. Narkoba, uang tunai, dan obat-obatan disimpan di lokasi.
 0x0FFDFDEC	Sering terlihat di lahan pertanian di seluruh wilayah, Gulf Coast sheep itu spesies yang relatif kecil tanpa wol di wajah, kaki, atau perutnya - adaptasi buat iklim panas.
-0x10D6210C	Kamu udah cukup sering Bucking sampai disetujui buat REKENING GIRO SILVER kami. Batas akun baru kamu sekarang $100,000. Buka aplikasinya buat lihat bonus tambahan dari mitra bisnis kami.
+0x10D6210C	Kamu udah cukup sering pakai BuckMe sampai disetujui buat REKENING GIRO SILVER kami. Batas akun baru kamu sekarang $100,000. Buka aplikasinya buat lihat bonus tambahan dari mitra bisnis kami.
 0x1AE8BBA4	Terkenal karena kecepatannya dan gampang beradaptasi, elang peregrine udah beradaptasi buat berburu burung lain di tengah kota. Serangan menukik cepatnya bikin burung ini jadi hewan tercepat di dunia.
 0x122AC254	~b~San4San~b~ pakai bengkel bodi mobil tua ini sebagai kedok buat operasi ganja mereka, ngimpor ganja dalam jumlah besar pakai truk buat disimpen dan diedarin di sekitar Vice City.
 0x134946DD	Hei semoga kamu baik-baik aja, bro. Aku denger soal yang terjadi dari Cal. Istirahat dan pulihin diri dulu. Aku udah nyiapin beberapa bangkai kapal buat nanti kalau kamu udah enakan, tapi fokus ke kesehatan kamu dulu ya. Harta karun bisa nunggu!
@@ -13395,7 +13395,7 @@
 0x1F17010A	Pas di air, tekan berulang kali atau tahan ~INPUT_SPRINT~ buat renang lebih cepat. Tahan ~INPUT_DIVE~ buat nyelam atau ~INPUT_DIVE_ASCEND~ buat naik ke permukaan.~n~~n~~b~Tip:~b~ Pas lagi di bawah air, tekan ~INPUT_AIM~ buat geser ke samping di air atau renang mundur.
 0x20074239	Fokus nggak pernah habis.~n~~n~Buat aktifin, tekan ~INPUT_GAME_MENU_UP~ buat pakai HP kamu, terus tahan ~INPUT_OPEN_WHEEL_MENU~ dan ~INPUT_COVER~ lalu tekan:~n~~n~~INPUT_FRONTEND_DOWN~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_DOWN~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_DOWN~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_DOWN~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_RIGHT~
 0x365A68A8	Setelah persiapan beres, kru Raul ngerampok Sinfrontera National Bank. Beberapa waktu kemudian, Raul nelpon dan bilang dia bakal kirim uang muka dari hasil mereka dan dia punya suite di Y Hotel yang bisa mereka tempati.
-0x33CF27EB	Kami lihat ada deposit + $250,000 baru-baru ini, jadi sekadar pengingat: buat pelanggan TABUNGAN KELUARGA bernilai tinggi jangka panjang, kami bayar bunga jangka pendek bernilai menengah. Orang miskin nge-Buck, orang kaya di-Buck!
+0x33CF27EB	Kami lihat ada deposit + $250,000 baru-baru ini, jadi sekadar pengingat: buat pelanggan TABUNGAN KELUARGA bernilai tinggi jangka panjang, kami bayar bunga jangka pendek bernilai menengah. Orang miskin yang transfer, orang kaya yang terima transferan!
 0x2B820DA3	DUNKS EKSKLUSIF~n~EDISI 100~n~KEPANIKAN LOS SANTOS~n~QUINTON ALLEN~n~SUPERSTAR KANADA~n~~n~LOB DUNKS~n~~n~LOS SANTOS JUARA LAGI~n~ADA YANG BILANG KERUSUHAN?~n~~n~QUINTON
 0x2F2F58E3	Nambahin parasut ke loadout kamu.~n~~n~Buat aktifin, tekan ~INPUT_GAME_MENU_UP~ buat pakai HP kamu, terus tahan ~INPUT_OPEN_WHEEL_MENU~ dan ~INPUT_COVER~ lalu tekan:~n~~n~~INPUT_FRONTEND_RIGHT~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_LEFT~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_RIGHT~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_LEFT~~INPUT_FRONTEND_UP~~INPUT_FRONTEND_RIGHT~
 0x3AFB9A22	Pas di air, tekan atau tahan ~INPUT_SPRINT~ buat renang lebih cepat.~n~~n~Tahan ~INPUT_DIVE~ buat nyelam atau ~INPUT_DIVE_ASCEND~ buat naik ke permukaan.~n~~n~~b~Tip:~b~ Pas lagi di bawah air, tekan ~INPUT_AIM~ buat geser ke samping di air atau renang mundur.
@@ -15199,7 +15199,7 @@
 0x5BAF40C2	NW 18th Ave - A
 0x5BEA5792	@fvckmachine100
 0x5BEBF664	Selat Belpoint
-0x5C0BDE53	Bucking Lumayan
+0x5C0BDE53	Decently Bucked
 0x5C3DD6F1	Boneyard Tattoo
 0x5C5386EB	Ketangkep Lengah
 0x5C5A084D	Kendaraan Curian
@@ -15717,7 +15717,7 @@
 0x438D21A2	U-235 REACTOR2 19-06
 0x43F1D05D	Aku mau kamu ke sini
 0x44457A80	Selamat datang di Vice City
-0x44F43B8C	Pilih Buck Sendiri
+0x44F43B8C	Pilih Buck Yourself
 0x44FC364E	'72 Declasse Picador
 0x4597D183	Waktu Bermain Bersama
 0x45D7E990	Ambil Tempesta
@@ -17360,7 +17360,7 @@
 0x5156E9EC	Ayyy video cooties lagi rame banget sekarang! Kamu tahu kan, views gede sama dengan duit gede $$$. Nih aku kirim sedikit lewat BuckMe. Kita lagi naik daun!
 0x4068A300	Alat kecil genggam buat motong kunci kontainer berat dan kendaraan tertentu. Nggak halus, tapi efektif.
 0x45D840B2	Bank populer asal Leonida dengan berbagai ukuran cabang. Cabang yang lebih besar nyimpan lebih banyak uang bertanda di lokasi, tapi penjagaannya lebih ketat.
-0x578EB0C2	Selamat udah capai target FAMILY SAVINGS kamu! Terus Bucking buat masa depan keluarga kamu, target tabungan baru bakal kebuka sebentar lagi.
+0x578EB0C2	Selamat udah capai target TABUNGAN KELUARGA kamu! Terus nabung lewat BuckMe buat masa depan keluarga kamu, target tabungan baru bakal kebuka sebentar lagi.
 0x405FCDBE	Beberapa toko sepatu mengkhususkan diri pada jenis alas kaki tertentu, sementara yang lain menawarkan gaya formal dan kasual untuk berbagai acara.
 0x4B8D0821	Tempat ambil truknya - Plane & Simple Catering, North Hangars, VCIA. Antar ke Vanaro Shipping Terminal pas udah kamu dapet.
 0x5BBEDBCE	Kambing Alpine bisa dilihat di lahan pertanian Leonida dan dikenal suka nyeruduk pengunjung yang ceroboh. Gampang dikenali dari tanduk dan jenggotnya.
@@ -19758,7 +19758,7 @@
 0x6F756105	Jason ~BLIP_CLOCK~ (sibuk)
 0x6F955EDD	Fleeca - Ocean Beach
 0x703C5556	Arrow Gas - La Perle
-0x703F10AC	Pilih Buck Sendiri
+0x703F10AC	Pilih Buck Yourself
 0x70D1A092	DriveShaft Sovereign
 0x70FA509F	Beli seharga ~1$~
 0x70FBD625	Kios Kacang Rebus
@@ -25294,7 +25294,7 @@
 0x91030874	Giorgio udah atur deal buat nyelesaiin masalah hukum kamu. Temuin Abe di kantornya.
 0x8331D962	Kamu punya utang sewa kamar motel ke Linda. Dia nahan kalungmu sebagai jaminan.
 0x83BB6743	Kartu legacy perunggu yang menampilkan Pricilla Pace, salah satu penari di Jack of Hearts.
-0x84ABB369	Bukan bodi mobil paling bagus sedunia sih, tapi Mamba GT-nya udah kelar kami garap. Nanti aku kirim tagihan lewat BuckMe.
+0x84ABB369	Bukan bodi mobil paling bagus sedunia sih, tapi Mamba GT-nya udah kelar kami garap. Nanti aku kirim duitnya lewat BuckMe.
 0x8870D7F9	Western Sovereign 107 stylish, dimodifikasi dengan penuh cinta oleh Hunter Bradley, warga Gellhorn.
 0x89B0EBEF	Raul mau tahu detail lebih lanjut soal hard drive itu. Ke loker penyimpanan buat ambil.
 0x8B3E956B	Kartu legacy perak yang menampilkan Pricilla Pace, salah satu penari di Jack of Hearts.
@@ -25638,7 +25638,7 @@
 0x8A7013D4	Dengerin, kamu bantu aku, aku bantu kamu. Gimana kalau kalian pegang Sultan yang lagi aku kerjain itu? Tepat di sebelah. Kalau mau bayar buat daftarin, itu punya kalian.
 0x9416E5C5	Line up bagus akhir pekan ini: Daddy Long Limbs, Simon and the Supercats, Andrea's Daughter - dari jam 7 sampai matahari terbit, bawa sepatu dansamu. Pitcher bir dan nachos setengah harga. $$$
 0x866F37B6	Varian langka berwarna lain dari mottled duck yang lebih umum, kadang terlihat di perairan tawar sekitar Leonida. Bunuh dengan bersih biar kualitas bangkainya terjaga.
-0x87C9C12B	Kamu udah cukup sering Bucking sampai disetujui buat REKENING GIRO GOLD kami. Batas akun baru kamu sekarang $500,000. Buka aplikasinya buat lihat bonus tambahan dari mitra bisnis kami.
+0x87C9C12B	Kamu udah cukup sering pakai BuckMe sampai disetujui buat REKENING GIRO GOLD kami. Batas akun baru kamu sekarang $500,000. Buka aplikasinya buat lihat bonus tambahan dari mitra bisnis kami.
 0x979A10F0	ULYSSES WHITLOCK~n~~n~VICE CITY FLAMINGOS~n~AVG | .312~n~HR | 459~n~RBI | 1,652~n~SB | 176~n~~n~C 44~n~MITRA RESMI PBL | STAKS
 0x7F9FADB8	Lewati arenanya dan tembak target di setiap bagian. Tukar dan ambil senjata di tengah arena sesuai petunjuk. Tembak kena semua target, atau kamu kena penalti.
 0x9A9C8FF9	Lewati arenanya dan tembak target di setiap bagian. Tukar dan ambil senjata di tengah arena sesuai petunjuk. Tembak kena semua target, atau kamu kena penalti.
@@ -27059,7 +27059,7 @@
 0xAF9A85CB	Liontin Tomás
 0xAF9F5918	@hatefromnate
 0xAFE670CB	Buku Log CAMP
-0xB011A8DF	Dapet BuckMe
+0xB011A8DF	Pendapatan BuckMe
 0xB01479CF	@tylerjonasss
 0xB03608D1	Pay 'n' Spray
 0xB0632F65	Internasional
@@ -30887,7 +30887,7 @@
 0xBB28F3CC	Grace Avenue
 0xBB594528	Biaya pembersihan.
 0xBB5E9BF9	Natt Ferriss
-0xBB799D69	Sekaya Buck
+0xBB799D69	Rich as Buck
 0xBBBBEBF6	Jebakan Turis
 0xBC16C4A2	Pintu Masuk Besar
 0xBC77FC9B	Peralatan Mancing
@@ -32825,7 +32825,7 @@
 0xC0F07B5E	Maaf nggak bisa ngobrol. Mau ketemu Vinny.
 0xC1864C05	Kamu nggak bisa sewa kendaraan ini sekarang.
 0xC524A33F	Selesaikan dek target ~1~ buat buka
-0xC652ACDD	Bayarannya ada di KOTAK SURAT KAMU. BUKAN BUCKME!
+0xC652ACDD	Bayarannya ada di KOTAK SURAT KAMU. BUKAN BuckMe!
 0xC6B62854	[♪ Too Much Time On My Hands – Styx ♪]
 0xC6F42D35	Warna lebih hangat dan kaya.
 0xC86372E8	~BLIP_STYLE_PERSONAL_VEHICLE~ Masukin ke bagasi (~1~/~2~)
@@ -33820,7 +33820,7 @@
 0xC554118C	Ambil barang itu dan JANGAN dibawa ke bengkelku. Barang itu terlalu panas. Tinggalin di terowongan sebelah utara Mud Club, nanti aku suruh Sparky yang ambil. Aku udah tinggalin motor di atas sana buat kamu.
 0xD15588CC	Hei, kayaknya aku nemu orang hilang terakhir dari poster itu. Udah telepon saluran pengaduan dan cowok itu bilang ketemu di tempat di Gellhorn. Katanya soal hadiah. Semoga sepadan?
 0xBADE0943	Hei sobat! Makasih lagi udah bantu nyemprot tanaman. Kalau kamu ada waktu, aku butuh bantuanmu ngambil bahan kimia lagi. Barang itu udah nggak diproduksi, jadi satu-satunya tempat aku bisa dapet cuma gudang ini
-0xBB06FC35	Selamat, kamu udah capai target tabungan maksimal. Rekening FAMILY SAVINGS kamu nggak bisa terima setoran lagi. Semoga masa depan Bucking kamu dan orang-orang tersayang bahagia.
+0xBB06FC35	Selamat, kamu udah capai target tabungan maksimal. Rekening TABUNGAN KELUARGA kamu nggak bisa terima setoran lagi. Semoga masa depan cerah bareng BuckMe buat kamu dan orang-orang tersayang.
 0xD2DF505B	PATRICK MURRAY~n~25 TAHUN~n~Deskripsi: Jenis Kelamin: Laki-laki, Tinggi: 6'0", Warna Rambut: Cokelat~n~Warna Mata: Cokelat, Berat: 178 lbs, Hilang Sejak: Maret,~n~Tanggal Lahir: 06/13/1959
 0xD1B29BD3	Vice Dale Waste Water Treatment Plant~n~~n~#01079 sekarang beroperasi dari unit penyimpanan di dekat Portside Lane, Ocean Beach. Mohon diperhatikan.~n~~n~Jangan terlibat, tunggu perintah.
 0xD208FF03	ARMANDO IBARRA JR.~n~LIBERTY CITY WRATH~n~TCK | 47~n~INT | 3~n~SCK | 1~n~TD | 1~n~POSISI: CB~n~NOMOR: 34~n~~n~MITRA RESMI AFF | PRIMO
@@ -37267,7 +37267,7 @@
 0xEA07E95C	Delights~n~CLEO~n~~n~BUCKME | LIMIT | SHARK | FLEECA
 0xEC7A475C	Olahraga rutin bakal bantu ningkatin fisik dan stat kamu.
 0xEEEB1955	Oh, keren. Aku bawa ke Kenton dan lihat kita bisa dapet berapa buat ini.
-0xEF2C9718	Setor duit tunai ke rekening checking BuckMe kamu di ATM.
+0xEF2C9718	Setor duit tunai ke rekening giro BuckMe kamu di ATM.
 0xF05C2C80	Gudang yang dipakai Raul dan krunya sebagai markas operasi mereka.
 0xF07C87B3	Vlogger dark tourism menemui akhir paling kelam di Grassrivers
 0xF1167027	Andrea, kayaknya kita punya celah di sini? Butuh Lucia di kerjaan ini secepatnya.
@@ -37346,7 +37346,7 @@
 0xF13B719D	Nih. Mereka di Downtown juga. Terus inget, hal bagus itu butuh waktu.
 0xF1C0A533	Ada tas lain di van. Mungkin JANGAN HILANGIN LAGI. Cuma bilang aja
 0xF21711FD	Harus kasih Avery sebagian bayaran buat pesawatnya. Sisanya punya kamu.
-0xF4CAD0C1	Get Bucked! Bunga udah masuk ke rekening FAMILY SAVINGS kamu.
+0xF4CAD0C1	Kiriman BuckMe masuk! Bunga udah masuk ke rekening TABUNGAN KELUARGA kamu.
 0xD90926C7	Nasabah khawatir Fleeca tidak aman untuk menabung setelah dua cabang dirampok
 0xDAC7FA27	Beberapa biker ambil kiriman ganja dari kompleks terpencil ini.
 0xDAE17301	Eyyy seneng denger kabar dari kamu, Lu! Kamu tahu kan harus ngapain. Ayo kita cari duit!
@@ -37354,7 +37354,7 @@
 0xE182EEDF	Tekan ~INPUT_SCRIPT_LT~ atau ~INPUT_SCRIPT_RT~ buat angkat bebannya dan tekan lagi buat nurunin.
 0xE19EC711	Kartu base marun bergambar Ratface, pahlawan The Legends of Ratface.
 0xE2C29ADA	Yasmani nyimpen stok ~b~bom lengket~b~ di ruang belakangnya.
-0xE33F8CBC	Tunggu sampai kamu lihat barang ini! Kamu dapet ini dengan harga miring banget! BuckMe.
+0xE33F8CBC	Tunggu sampai kamu lihat barang ini! Kamu dapet ini dengan harga miring banget! Bayar lewat BuckMe.
 0xE37C0E60	Vicki mau ngerampok bosnya dan bagi dua uangnya. Temuin dia di Delights.
 0xE4FC7461	Mia kembali untuk mengurus masalah rumah itu. Pastikan dia aman.
 0xE50691EC	Beli keanggotaan gym Vice Seven di kawasan Tequesta.
@@ -37909,7 +37909,7 @@
 0xEB6EC7DB	Hei, udah lama. Mau coret sesuatu dari daftar? Bravado Gauntlet Hellfire. Ada di tempat rongsokan M7 di Hamlet. Di Galerina Street. ...kalian bukan banci, kan?
 0xECDFED87	~COLOR_GREY~(IKLAN) "Waktunya buat pound town!"~n~ALPHA SPORTS~n~Kami SELALU di atas~n~Toko pakaian olahraga elit~n~Sekarang udah buka di Evergreen Mall of Waning Sands!~s~
 0xED473396	Jadi kamu tahu penari yang dulu tinggal di tempat kami? Ada cowok ninggalin mobil keren di garasi simpanan buat dia. Bikin aku mikir, mungkin aku bisa dapet pengintip Peekhole buat beliin aku mobil?
-0xEBB9FB1C	Kami lagi Bucking kamu: $20,000 bunga udah masuk ke TABUNGAN KELUARGA kamu berdasarkan saldo akun kamu. Capai target tabungan berikutnya biar pembayaran bunga berikutnya maksimal.
+0xEBB9FB1C	Kami kirim ke kamu lewat BuckMe: $20,000 bunga udah masuk ke TABUNGAN KELUARGA kamu berdasarkan saldo akun kamu. Capai target tabungan berikutnya biar pembayaran bunga berikutnya maksimal.
 0xEB8FEBA4	Hei, aku balik. Sahara ngelawan mati-matian, tapi begitu aku tunjukin foto luka bakar di kontolku, mereka langsung mau berdamai. Hakimnya bilang itu kelihatan kayak sosis Vienna yang kematengan!
 0xD9EB3BD6	THIEN TRINH~n~LIBERTY CITY WRATH~n~ATT | 87~n~YDS | 211~n~AVG | 2.4~n~TD | 3~n~POSISI: FB~n~NOMOR: 27~n~~n~MITRA RESMI AFF | PRIMO
 0xE8EA770C	Game kamu perlu restart dulu buat nerapin perubahan kamu. Progres in-game yang belum disimpan bakal hilang.~n~Kalau pengaturan nggak kesimpan, bakal balik dalam~b~ ~1~ ~b~detik...
@@ -37927,8 +37927,8 @@
 0xF56F9707	Kamu tahu nggak berapa banyak riset pemetaan kota dan eksperimen biogenetik yang baru aja kamu batalin!? Aku nggak tahu kamu ini penyabot Node-ist atau cuma brengsek, tapi urusan kita selesai di sini.
 0xDEAE9DEC	Lebih besar dari banyak spesies bebek lain di Leonida, bebek American Pekin dapat dikenali dari tubuhnya yang kekar, bulu putih, dan paruh panjangnya. Dapat dilihat di peternakan di sekitar wilayah ini.
 0xE63A5EFD	Bagian depan dan belakang bangunan reyot di Little Cuba ini selalu dipakai para anggota ~b~Guardia Brothers~b~ sebagai rumah penyimpanan dan tempat ketemuan buat nyusun operasi.
-0xD8EA1C79	Selamat, kamu udah disetujui buat REKENING GIRO BLACK kami. Batas rekening baru kamu sebesar $2,000,000 bikin kamu bisa Bucking maksimal dan dapetin akses ke keuntungan terbaik kami. Buka aplikasinya buat info lebih lanjut.
-0xDC6B5C7F	Buck cepat dari kami buat kamu: kami udah masukin bunga $2,000 ke rekening TABUNGAN KELUARGA kamu karena target pertama kamu tercapai. Tiap target tabungan ngebuka tingkat bunga baru, jadi terus Bucking aja!
+0xD8EA1C79	Selamat, kamu udah disetujui buat REKENING GIRO BLACK kami. Batas rekening baru kamu sebesar $2,000,000 bikin kamu bisa pakai BuckMe maksimal dan dapetin akses ke keuntungan terbaik kami. Buka aplikasinya buat info lebih lanjut.
+0xDC6B5C7F	Kiriman cepat dari BuckMe buat kamu: kami udah masukin bunga $2,000 ke rekening TABUNGAN KELUARGA kamu karena target pertama kamu tercapai. Tiap target tabungan ngebuka tingkat bunga baru, jadi terus pakai BuckMe aja!
 0xD96F2817	Dikenal karena suara khasnya, whooping crane adalah burung air putih tinggi dengan sayap berujung hitam dan bercak merah di dahinya. Dapat ditemukan di lahan basah dan wilayah pesisir utara.
 0xDD24A9C2	Arena bowling terbengkalai yang jadi pusat operasi narkoba Kolt & Associates, tempat kiriman barang dipres jadi pil buat disebarin. Narkoba, uang tunai, dan obat-obatan disimpan di lokasi.
 0xF239D166	Adaptif, cerdas, dan jago bertahan hidup, brown rat bisa berkembang di hampir semua lingkungan, terutama dekat manusia. Predator nggak bisa ngurangin populasi hewan pengerat di Leonida.
@@ -40875,7 +40875,7 @@
 0x5D14DB38	Dalam bahasa Creole: Semua orang pergi ke mana?
 0xB0C68080	Lagi usaha naik ke level kamu, bro.
 0xF4557593	Kamu nggak lihat apa-apa, paham?
-0xFE76CCAF	Dan nggak, kamu nggak bisa BuckMe, sialan.
+0xFE76CCAF	Dan nggak, kamu nggak bisa pakai BuckMe, sialan.
 0x3584EA4F	Yo, kita lagi nggak mood, sialan.
 0x8EC6CA15	Yo, kamu mau cari ribut?
 0xC04649DA	Jangan cuma ngomong, buktiin!
@@ -56137,7 +56137,7 @@
 0x4242DEBB	Sialan! Jaga belakang kalian!
 0x4312F2CB	Ayo, terus jalan.
 0x4A8701DE	Badut banget. Pergi sekarang.
-0x553F8345	BuckMe juga bisa aku lawan.
+0x553F8345	Aku juga terima BuckMe.
 0x5736D526	Tingkah badut. Aku suka!
 0x5BF351EF	Kamu barusan bilang apa, sialan?
 0x8DBF5401	Deketin! Kita bisa!
@@ -142993,7 +142993,7 @@
 0x1074054B	proses mikir gila di balik foto ini
 0x116D6299	Bro bisa angkat seluruh NEGARA BAGIAN ~BLIP_EMOJI_FIRE~
 0x11ABA4B8	Bir NA? Apa maksudnya tuh?
-0x14557BF5	BuckMe aku, nanti aku bawain kamu lasagna
+0x14557BF5	Transfer ke aku lewat BuckMe, nanti aku bawain kamu lasagna
 0x157B0F47	kamu ninggalin concealer-mu di mobilku loca
 0x1ACD30AE	ini gila bangettt aku suka banget YAK
 0x1AE94530	SEKSI BANGET ~BLIP_EMOJI_FIRE~ ~BLIP_EMOJI_FIRE~ ~BLIP_EMOJI_FIRE~ ~BLIP_EMOJI_FIRE~
@@ -229826,7 +229826,7 @@
 0x0B6E591C	Dia pakai Flacibo cuma buat bisa ngikutin kamu, mami.
 0x1DE7B800	Apa? Dia nggak bisa ngomong? Oh, itu sebabnya kamu suka dia.
 0x2566E60F	Oh, seriusan?! Keluar sana sebelum aku ngamuk.
-0x61A5FB7E	Hei, tolol, BuckMe aku sekarang juga, anjing!
+0x61A5FB7E	Hei, tolol, kirim ke aku lewat BuckMe sekarang juga, anjing!
 0x80AC286C	Uh, kamu lagi ngapain, kamu pikir mau ke mana?
 0x84998A30	Ay, aku lagi pengen macem-macem sama seseorang hari ini...
 0x8BF319CA	Bro, kamu kelihatan kayak penculik anak, bajingan.
@@ -284811,7 +284811,7 @@
 0xAC1527E4	Oke, kamu aman.
 0xC19803C0	Oh nggak... kamu toh?
 0xD28936A9	Kamu lagi ngamatin bitch itu?
-0xF2C84EF1	BuckMe-in duitnya...
+0xF2C84EF1	Kirim duitnya lewat BuckMe...
 0xFA76F409	Kamu nggak lihat aku...
 0xA78F7287	Papa Audacity mati.
 0x05D5D9EF	Isap punyaku, bitch!
@@ -294836,7 +294836,7 @@
 0xEAED2254	Ooh, kamu ngerasa sekacau penampilan kamu?
 0x1A30CD62	Dalam bahasa Spanyol: Oh, kamu rupanya! Gimana kabarnya?
 0x231050FD	Pikiranmu di mana sih, sialan? Ayo!
-0x2C463EDB	Oye, BuckMe sisa bayarannya!
+0x2C463EDB	Oye, transfer sisa bayarannya lewat BuckMe!
 0x2DE9649D	Sana ke mana aja asal bukan di sini, bro. Pergi sana, bangsat.
 0x3444AD9F	Agak susah buat nganggep kamu serius, bro.
 0x36DCE1EC	Nggak bakal kasih tahu kamu lagi, jalan sana.
@@ -327130,7 +327130,7 @@
 0x46D62836	Oke. Masuk.
 0x51DA705C	Oke, oke...
 0x915ED518	Oh... ya ampun...
-0xAC485E45	Aku bakal Buck kamu!
+0xAC485E45	Aku bakal transfer ke kamu lewat BuckMe!
 0xEB596DB0	Woohoohoohoo!
 0xF97030D3	Nggak ada gangguan...
 0xFC278EEF	Kenapa?
@@ -359068,7 +359068,7 @@
 0x2591A0A6	Maksudku, kamu bisa hafal bangkai-bangkai kapal itu luar kepala,
 0xB3401B0C	Jangan cuekin aku. Aku udah nunggu seminggu buat... vape itu...
 0x229B1FEE	Terserah. Oke, siapin aja uangku sebelum malam ini berakhir.
-0x2384A40D	jadi kamu bisa BuckMe lima ratus tiga puluh tujuh dolar itu ke aku.
+0x2384A40D	jadi kamu bisa kirim lima ratus tiga puluh tujuh dolar itu ke aku lewat BuckMe.
 0x598C8DD0	Sial, aku bahkan nggak percaya ini. Nggak bakal ada yang percaya ini.
 0x95657490	~t~Bahasa Tak Dikenal: Hei, di sini! Kasih tahu yang lain, mereka di sini!
 0x21EFA66C	Jason, kamu di mana sih, sialan? Balik ke lokasi proyek sekarang!
@@ -439158,7 +439158,7 @@
 0x3DCEBDF9	Apa? Nggak. RIP di chat!
 0x5DAEBC7E	Kamu seriusan nih?
 0xFBACAEBD	Ada apa sih ini, sialan?
-0x04589879	~sl:0.53~Buck aku! Buck aku! Buck aku!
+0x04589879	~sl:0.53~Transfer ke aku! Transfer ke aku! Transfer ke aku!
 0x0EB3F456	Santai, jit! Santai!
 0x29F06CE1	Kamu nggak sengaja nelepon aku!
 0x8BFDA6F0	~sl:0.56:3.24~Dia gila, bro! Dia gila!
@@ -456890,7 +456890,7 @@
 0x0F30F749	~sl:0:3.85~Jujur ya... mobil kamu butuh dua baddie kayak kami.~sl:0.16~Ini upgrade premium banget, oke?
 0x55F102A3	Pfft... dengan senang hati. Aku bisa bedain bitch iri kalau lihat.
 0x96A2C252	Yo, aku ikut malu lihat ini...
-0xB5AC8B81	~sl:0:3.05~Pastiin kamu diam-diam aja. Kita bikin Papi sibuk!~sl:0:4.76~Oh, aku add kamu di BuckMe biar kamu bisa kirim jatah kita, ay!
+0xB5AC8B81	~sl:0:3.05~Pastiin kamu diam-diam aja. Kita bikin Papi sibuk!~sl:0:4.76~Oh, aku tambahin kamu di BuckMe biar kamu bisa kirim jatah kita, ay!
 0xC40CDC1C	Itu kamu? Ooh, ada pintu sama roda dan semuanya itu?
 0x39EB7E82	Tapi ambil aja apa pun yang kamu mau dari toko.
 0xAB606EA6	~sl:1.58:4.53~~tone~ [tertawa] ~tone~Kayaknya aku bodoh banget ya?~sl:0.41~Dick sialan, bro.
@@ -481905,7 +481905,7 @@
 0x4E9AE396	Bawa dia turun aja, masukin ke hangar, terus kita beres buat hari ini.
 0x5F2B3F0E	Bawa dia turun aja, masukin ke hangar, terus kita beres buat hari ini.
 0xBC990CA0	Bawa dia turun aja, masukin ke hangar, terus kita beres buat hari ini.
-0x03C8142E	~sl:0:4.23~Tapi! Ayolah, dia kirim aku duit di muka lewat Bucked Me, banyak banget, jadi aku kayak,~sl:0.08~ini pasti legit, kan?
+0x03C8142E	~sl:0:4.23~Tapi! Ayolah, dia kirim aku duit di muka lewat BuckMe, banyak banget, jadi aku kayak,~sl:0.08~ini pasti legit, kan?
 0x05D1ECB2	~sl:0:1.86~Dan kita punya gayanya, bruh.~sl:0.17:3.97~Ada negro yang ngelakuin trap, rap conscious, semua urusan gangster sialan itu,~sl:0.09~tapi kita pelopornya soal coochie.
 0x63BCF3C5	Kamu balik lagi? Kenapa sih kamu? Masuk terus naik tangga.
 0xCE4A14B9	~sl:0:1.21~Di mana? Semuanya!~sl:0.45:1.22~Beratnya kurang,~sl:0.27:2.67~pas aku tekuk mata rantainya, warnanya berubah dari emas jadi stainless steel. Dengerin,~sl:0~aku masih bisa terima jam jelek...
@@ -492999,7 +492999,7 @@
 0x2849BDF3	Tujuan: Hamlet Police Department.
 0x0387A63A	Sejak kapan mereka bikin orang kayak kamu?
 0x04648977	Ingat pas nyetir mobil golf? Aw...
-0x39AD46FC	Aplikasi Buckme itu lumayan gampang dipakai.
+0x39AD46FC	Aplikasi BuckMe itu lumayan gampang dipakai.
 0xC8F027C9	~sl:1.36~Aku kedinginan! Ayo dong, angetin aku.
 0x0497F7F3	Itu semuanya. Orangnya udah aman.
 0x05C75938	Itu pasti mereka. Aku bakal landing.
@@ -502982,7 +502982,7 @@
 0x1676DF40	Itu tadi?
 0x491A448A	Uh-huh...
 0x0177AB8B	Ah, sial.
-0x59341D09	Buck kamu?
+0x59341D09	Mau transfer lewat BuckMe?
 0x5A31972A	Ah, sial.
 0x94541D17	Makasih...
 0xDFCAA9F4	Kamu baik-baik aja?
@@ -508959,7 +508959,7 @@
 0x7A31177C	Yang ini butuh perhatian dikit.
 0x8181B1FC	Jangan khawatir, bos. Aku bisa.
 0x83E4428A	Aku bisa dapet sesuatu buat ini?
-0x8F248811	Baru aja aku lewatin kamu. Gampang banget.
+0x8F248811	Baru aja aku transfer ke kamu lewat BuckMe. Gampang banget.
 0x922936C9	Jadi, kamu mau kerja atau nggak?
 0xA5E7F744	Ayo. Kita mancing.
 0xA78A3AED	Jangan marah kalau kita tangkep kamu.
@@ -539493,7 +539493,7 @@
 0x8D284AA3	~sl:0.82:2.59~Bro, aku kangen make kokain.~sl:0.22~Dulu kerja empat belas jam itu gampang banget, sialan. Sekarang rasanya bikin aku KO.
 0x17B11022	~sl:0:4.3~Dia bakal masuk-keluar cepat, jadi kita harus gerak! Aku yang ngomong, oke?~sl:0.23:4.35~Kamu santai aja dan biarin Dunkmaster beraksi.
 0x2DB2B88D	Ah sial! Aku nggak bohong, bro! Dokter buat pil-pil itu, itu yang kita sepakati!
-0x6515F3F0	Dan jangan lupa kirim lewat Buck Me ke aku pas kamu jual lagi. Aku tahu berapa harganya!
+0x6515F3F0	Dan jangan lupa kirim ke aku lewat BuckMe pas kamu jual lagi. Aku tahu berapa harganya!
 0x7BE6A736	Whoa, whoa, whoa. Apa, ada apa ini? Apa kita... apa kita lagi baku tembak?
 0x800F4D6D	Dengerin! Aku- aku nggak- aku nggak mau mati, oke? Itu nggak ada di rencanaku!
 0x4EB3F4A9	~sl:0:4.11~Hadirin sekalian, apa trek ini baru aja jadi dua ratus persen lebih cantik?~sl:0.05~Kayaknya iya! Itu berarti Bailey Moore ada di sini!
@@ -558094,7 +558094,7 @@
 0x591D0D71	Aku lihat suspensinya... Oke.
 0x686FCFBE	Bro! Siapa yang bawa barang itu, bro?
 0x2134C7D2	Mm-hmm. Itu yang lagi kita lakuin.
-0xB7CAB339	Kita punya Buck Me Family Savings.
+0xB7CAB339	Kita punya Tabungan Keluarga BuckMe.
 0x2B0B0A76	Kamu kenapa sih?
 0x4E430FF2	Astaga... Syukurlah udah selesai...
 0x93F75DCC	Tunggu, tunggu, tunggu, injak remnya!
